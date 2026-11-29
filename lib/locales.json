@@ -433,6 +433,13 @@
     "sessionBar.runNow": "立即执行",
     "sessionBar.running": "执行中...",
     "settings.showChatHeaderButton": "在聊天标题栏显示定时任务按钮",
-    "settings.showChatHeaderActions": "在聊天标题栏显示快速创建操作"
+    "settings.showChatHeaderActions": "在聊天标题栏显示快速创建操作",
+    "history.gitDiff": "Captured git diff",
+    "history.discardDiff": "Discard diff",
+    "history.applyDiff": "Apply diff to task",
+    "history.swarmBadge": "Swarm",
+    "form.captureGitDiffLabel": "Capture a git diff of files changed by the run",
+    "digest.sending": "Sending...",
+    "digest.sent": "Sent!"
   }
 }

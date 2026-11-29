@@ -578,13 +578,13 @@ Notes:
 
 * Run history is capped at **50 entries per task** (fixed); each entry keeps up to 4000 characters of output.
 * Tasks run in their configured **timezone** (`task.timezone`, falling back to `settings.defaultTimezone` or server local timezone); cron expressions are evaluated by `croner` against the resolved timezone.
-* Tasks persist in the DSH data directory (`cron/tasks.json`) and survive restarts; missed one-shots are detected on startup.
+* Tasks persist in the DSH data directory (`cron/tasks.json`) and survive restarts; missed one-shots are detected on startup. The data-dir chain (`DSH_DATA_DIR` → `DSH_HOME/data` → `~/.dsh/data`) skips cwd-relative paths and package-manager content stores (`.pnpm-store`): a store-hash reshuffle or `pnpm store prune` cannot orphan the task list. If the plugin previously stored data inside such a directory, it is migrated to the stable location automatically on the next start (the old files are kept).
 
 ---
 
 ## 🔌 HTTP API Reference
 
-All endpoints are served by the DSH web server under `/dsh-cron/`. Endpoints are protected by a hardened HTTP source guard (`isTrustedRequest`): non-loopback remote callers require token authentication (`Authorization: Bearer <token>` or `x-dsh-cron-token`), and browser requests enforce strict `Host` and `Origin` matching, reject `Origin: null`, and restrict `Sec-Fetch-Site` to `same-origin` or `none`. Heartbeat ping routes strictly require the `POST` method. Task `GET` responses automatically redact sensitive fields (`env`, `httpHeaders`, `httpBody`) as `'[REDACTED]'`, and update operations preserve existing secrets when `'[REDACTED]'` is passed. Creating `script`-type tasks over HTTP additionally requires the `x-dsh-cron-confirm: script` header, which forged cross-site posts cannot attach. Body size is capped at 1 MB.
+All endpoints are served by the DSH web server under `/dsh-cron/`. Endpoints are protected by a hardened HTTP source guard (`isTrustedRequest`): non-loopback remote callers require token authentication (`Authorization: Bearer <token>` or `x-dsh-cron-token`), and browser requests enforce strict `Host` and `Origin` matching, reject `Origin: null`, and restrict `Sec-Fetch-Site` to `same-origin` or `none`. Heartbeat ping routes strictly require the `POST` method. Task `GET` responses automatically redact sensitive fields (`env`, `httpHeaders`, `httpBody`, and webhook credentials — flat `webhookToken`/`webhookSecret` or nested in `webhookTrigger`) as `'[REDACTED]'`, and update operations preserve existing secrets when `'[REDACTED]'` is passed. Sanitized export files strip webhook credentials as well; read endpoints under `/dsh-cron/tasks/*` (including the raw-secret export) require a browser source or token; prompts above 100 000 characters are rejected with an explicit error on every write path. Creating `script`-type tasks over HTTP additionally requires the `x-dsh-cron-confirm: script` header, which forged cross-site posts cannot attach. Body size is capped at 1 MB.
 
 | Method | Path | Description |
 |:---|:---|:---|
@@ -671,6 +671,12 @@ Define schedules naturally in conversation, tool calls, and API inputs in Englis
 The dedicated parser (`lib/nl-schedule.js`) translates expressions into strict Croner expressions or deterministic one-shot execution timestamps seamlessly.
 
 ---
+
+## 🖼️ Visual verification
+
+The scheduled-tasks panel of the release candidate, light theme: humanized weekly, multi-day and multi-hour schedules, and the action buttons staying inside the card at medium panel widths.
+
+![dsh-cron scheduled tasks panel](media/visual-verification.png)
 
 ## 🧪 Testing & Preflight Verification
 

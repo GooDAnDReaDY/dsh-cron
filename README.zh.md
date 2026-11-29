@@ -559,13 +559,13 @@ dsh-cron:
 
 * 运行历史上限为**每任务 50 条**（固定）；每条记录最多保留 4000 字符输出。
 * 任务在**服务器本地时区**执行；cron 表达式由 `croner` 按主机时钟计算。
-* 任务持久化在 DSH 数据目录（`cron/tasks.json`），重启后保留；启动时会检测错过的一次性任务。
+* 任务持久化在 DSH 数据目录（`cron/tasks.json`），重启后保留；启动时会检测错过的一次性任务。数据目录链（`DSH_DATA_DIR` → `DSH_HOME/data` → `~/.dsh/data`）会跳过相对路径与包管理器内容存储（`.pnpm-store`）：存储哈希变化或 `pnpm store prune` 不会再孤立任务列表。如果插件此前把数据存在这类目录中，下次启动会自动迁移到稳定位置（旧文件保留）。
 
 ---
 
 ## 🔌 HTTP API 参考
 
-所有端点由 DSH Web 服务器在 `/dsh-cron/` 下提供。所有端点均受到强化的 HTTP 来源防护（`isTrustedRequest`）：非回环远程客户端必须携带有效令牌（`Authorization: Bearer <token>` 或 `x-dsh-cron-token`），浏览器请求严格校验 `Host` 与 `Origin` 一致性并拒绝 `Origin: null`，同时限制 `Sec-Fetch-Site` 仅允许 `same-origin` 或 `none`。心跳 ping 端点严格要求 `POST` 方法。任务 `GET` 响应自动将敏感字段（`env`、`httpHeaders`、`httpBody`）掩码为 `'[REDACTED]'`，并在更新操作提交 `'[REDACTED]'` 时安全保留已有原密钥。通过 HTTP 创建 `script` 类型任务还需要 `x-dsh-cron-confirm: script` 请求头。请求体大小上限为 1 MB。
+所有端点由 DSH Web 服务器在 `/dsh-cron/` 下提供。所有端点均受到强化的 HTTP 来源防护（`isTrustedRequest`）：非回环远程客户端必须携带有效令牌（`Authorization: Bearer <token>` 或 `x-dsh-cron-token`），浏览器请求严格校验 `Host` 与 `Origin` 一致性并拒绝 `Origin: null`，同时限制 `Sec-Fetch-Site` 仅允许 `same-origin` 或 `none`。心跳 ping 端点严格要求 `POST` 方法。任务 `GET` 响应自动将敏感字段（`env`、`httpHeaders`、`httpBody`，以及 webhook 凭据——扁平的 `webhookToken`/`webhookSecret` 或嵌套在 `webhookTrigger` 中）掩码为 `'[REDACTED]'`，并在更新操作提交 `'[REDACTED]'` 时安全保留已有原密钥。脱敏导出同样不包含 webhook 凭据；`/dsh-cron/tasks/*` 下的读取端点（含含原始密钥的导出）需要浏览器来源或令牌；超过 100 000 字符的 prompt 会在所有写入路径上以明确错误拒绝。通过 HTTP 创建 `script` 类型任务还需要 `x-dsh-cron-confirm: script` 请求头。请求体大小上限为 1 MB。
 
 | 方法 | 路径 | 说明 |
 |:---|:---|:---|

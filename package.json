@@ -1,6 +1,6 @@
 {
   "name": "@goodandready/dsh-cron",
-  "version": "0.3.52",
+  "version": "0.3.53",
   "packageManager": "pnpm@10.33.2",
   "description": "Background automation runner for DSH: isolated agent runs, script/HTTP/SSH/Docker runtimes, cost guard, notifications, heartbeats.",
   "type": "module",
@@ -19,7 +19,8 @@
     "cordis.patch.yml",
     "README.md",
     "LICENSE",
-    "lib/locales.json"
+    "lib/locales.json",
+    "media/visual-verification.png"
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs && node scripts/check-pack-size.mjs",
