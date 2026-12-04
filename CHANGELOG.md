@@ -1,4 +1,14 @@
+## 0.3.55 (2026-12-04)
+
+- UI: добавлена нативная ссылка `⭐ Star on GitHub` в футер карточки настроек (`settings.starCta`, `en`/`zh`). (Refs: #478)
+
 ## 0.3.53 (2026-11-29)
+
+## 0.3.54 (2026-12-01)
+
+- Fix(compat): `dsh.compatibility` покрывает прод-ядро `0.2.3-alpha.2`, диапазон расширен до `<0.2.4-0`, добавлен `engines.dsh` (Fixes: #469).
+- Security: из публичного `lib/llm-actions.js` убраны внутренний Gitea URL, репозиторий по умолчанию и заимствованный токен — теперь только `GITEA_API_URL`/`GITEA_ISSUE_REPO`/`GITEA_TOKEN` из окружения (Fixes: #472).
+- Chore(git): LF-политика `text=auto eol=lf` и разовая нормализация дерева — checkout больше не грязный (Fixes: #470).
 
 - fix(store): the default data-dir chain skips cwd-relative paths and package-manager content stores (`.pnpm-store`), so a dependency reshuffle or `pnpm store prune` can no longer orphan `tasks.json` (GH #30); existing data in a rejected directory is migrated once to the stable location, legacy copies kept
 - fix(tool): prompts above 100 000 characters are rejected with a loud error on every write path (create, update, import, duplicate — the store is the chokepoint) and `create` echoes the stored prompt length, so a truncated tool-call payload is visible immediately (GH #30)
