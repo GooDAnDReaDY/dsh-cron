@@ -205,7 +205,7 @@ cron({
 * **SSH**（`ssh`）—— 通过 `dsh-remote-workspace` 配置（`sshProfileId`）或独立 host/key 字段在远程主机执行命令。
 * **Docker**（`docker`）—— 在镜像容器（`dockerImage`）中执行命令。
 * **环境变量** —— 按任务的 `env` 映射（界面中每行 KEY VALUE）应用于外部运行时；请勿在此存放密钥。
-* **工作区与 worktree** —— 将任务绑定到 Harness 工作区（`workspaceId`，通过宿主 `workspaceRegistry` 服务解析）或直接路径；运行创建的智能体会话会登记进该工作区的账本（`attachSession`），因此出现在项目分组下而非「未分组」。对会修改代码的智能体任务，可在隔离的 git worktree 中运行（`worktree`、`keepWorktree`）。
+* **工作区与 worktree** —— 将任务绑定到 Harness 工作区（`workspaceId`，通过宿主 `workspaceRegistry` 服务解析）或直接路径；若任务未指定工作区，则由运行目录确定。运行创建的智能体会话会登记进该工作区的账本（`attachSession`），因此出现在项目分组下而非「未分组」。对会修改代码的智能体任务，可在隔离的 git worktree 中运行（`worktree`、`keepWorktree`）。
 * **写入范围锁与冲突避免 (Scope Locks)** —— 声明 `writeScopes`（例如 `src/`、`docs/`）防止同一工作区内并发任务互相覆盖代码；重叠任务安全排队等待释放锁。
 * **输入哈希监控与跳过 (Input Hash)** —— 配置 `inputHashPaths`（与 `skipIfUnchanged`）在运行前计算确定性 SHA-256；若输入未变则直接跳过 (`skipped (inputs unchanged)`)，节省 100% 的 Token 与调用成本。
 
@@ -218,7 +218,7 @@ cron({
 ### 8. 会话集成与权限
 * **真实智能体输出与终端状态捕获** —— 隔离当前轮次的会话事件，提取最终真实的智能体回复文本（持久会话中自动排除以往历史轮次），并严格校验轮次终止状态（带有错误或中断的 `turn/end`），确保任务失败能准确反映到执行历史、链路调用及结构化指令中。
 * **按任务的权限预设** —— `default`、`read-only`、`workspace-write` 或 `full` 在提示词执行前应用于任务会话。
-* **会话自动归档** —— 隔离的 cron 会话在运行后自动归档（尽力而为，通过宿主 `workspaceRegistry.archiveSession`），不干扰聊天列表。
+* **运行会话保持可见** —— 已完成的定时运行会释放智能体会话但不再归档：会话保留在工作区账本的项目分组下，可随时从 Web UI 与运行历史查看。
 * **历史 → 会话** —— 每次 LLM 运行都会记录会话，可直接从历史记录打开对话。
 
 ### 9. 按规则保持安静

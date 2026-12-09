@@ -1,3 +1,10 @@
+## 0.3.56 (2026-12-09)
+
+- fix(server): the request guard reads the DSH `connection` service through Cordis's unchecked accessor (`ctx.get('connection')`) before falling back to the property proxy. The proxy throws for a service the plugin does not declare in `inject`, so `connection` stayed null and every non-loopback request — for example a Web UI bound to a LAN address — was rejected with `403 Forbidden: untrusted or cross-origin request` before token or same-origin checks could apply (GH #13, #366; issue #480)
+- fix(runner): a scheduled run started in a project directory is attached to that workspace's ledger even when the task names no `workspaceId`, and a finished run session is no longer archived after disposal — runs stay visible under their project group instead of being pushed behind the Web UI's archived filter and left ungrouped (issue #480)
+- fix(client): the toggle↔layout sync is wired through `ctx.inject(['layout'])`, so a layout service that arrives after `apply` still mirrors a sidebar row selecting the panel; the main-slot screen renders `pinned` while the toggle is closed, filling the central pane immediately instead of leaving it blank until the selection reaches the toggle (issue #480)
+- test: regression coverage for the unchecked-accessor guard, the cwd workspace fallback, the visible-run-session contract (three archive assertions updated), and the late layout service; 766 tests passing
+
 ## 0.3.55 (2026-12-04)
 
 - UI: добавлена нативная ссылка `⭐ Star on GitHub` в футер карточки настроек (`settings.starCta`, `en`/`zh`). (Refs: #478)
