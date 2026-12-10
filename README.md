@@ -43,7 +43,7 @@ Autonomous AI agents often need to perform recurring duties: generating daily mo
 
 1. **Rich Visual Task Manager** — a sidebar button with a collapsible list of active jobs (next run or live state, capped and persisted), plus a full panel to inspect, filter by type/model/channel, pause, trigger, duplicate, export/import and create tasks.
 2. **Interactive "Create with DSH" Workflow** — chat with your agent to translate high-level requirements into a well-formed scheduled task.
-3. **Autonomous AI Tool Calling** — single unified `cron` tool (`action: 'create' | 'list' | 'get' | 'update' | 'pause' | 'resume' | 'run' | 'delete'`) lets agents inspect, trigger, and manage background automation without schema bloat.
+3. **Autonomous AI Tool Calling** — single unified `cron` tool (`action: 'create' | 'list' | 'get' | 'update' | 'pause' | 'resume' | 'run' | 'delete' | 'help'`) lets agents inspect, trigger, and manage background automation without schema bloat.
 4. **Robust Scheduler & Atomic Storage** — built on `croner` with interval aliases, one-shot delays, atomic file persistence, run histories, and cost tracking.
 5. **Six Execution Runtimes** — shell, Node.js, Python, HTTP/webhook, remote SSH and Docker, plus per-task environment variables, workspace binding and isolated git worktrees for code-modifying agent tasks.
 6. **Multi-Channel Delivery With Templates** — one run fans out to Telegram, dsh-kanban, Discord, Slack, ntfy, Bark, PushPlus, voice (`dsh-tts`) and Gitea, with `{variable}` message templates and secrets referenced by DSH credential name.
@@ -140,8 +140,8 @@ DeepSeek Harness includes a lightweight built-in `@deepseek-ai/dsh-schedule` ext
 | **Primary Purpose** | In-chat reminders & timed prompts back into the active dialogue | Unattended background automation runner & orchestrator |
 | **Execution Context** | Active conversation session | Isolated dedicated agent sessions or background runner |
 | **Runtimes** | Chat session turn only (LLM prompt) | 9 runtimes: `llm`, `script` (bash/sh), `node`, `python`, `http` (REST/webhook), `ssh`, `docker`, `skill`, `workflow` |
-| **Model Tools** | `schedule_create`, `schedule_list`, `schedule_delete` | Unified `cron` tool (action: `create`, `list`, `get`, `update`, `pause`, `resume`, `run`, `delete`) |
-| **Tool Schema Footprint** | ~1.5k characters | ~1.5k characters (consolidated from 9 tools down to 1, saving ~12k characters of LLM context) |
+| **Model Tools** | `schedule_create`, `schedule_list`, `schedule_delete` | Unified `cron` tool (action: `create`, `list`, `get`, `update`, `pause`, `resume`, `run`, `delete`, `help`) |
+| **Tool Schema Footprint** | ~1.5k characters | ~2.7k characters: 21 top-level fields plus a free-form `options` object (~9k characters with all 71 fields declared top-level) |
 | **Delivery Channels** | Current chat only | Multi-channel: Telegram, Discord, Slack, Webhook, Kanban, ntfy, Bark, PushPlus, Voice (TTS), Gitea |
 | **Code Modifying Isolation** | None | Ephemeral or retained git worktrees (`worktree: true`) |
 | **Cost & Token Limits** | None | Guard rails: `costLimitUsd`, `dailyCostLimitUsd`, `tokenLimit` auto-pausing |
@@ -163,9 +163,17 @@ Autonomous agents manage schedules directly through a single unified `cron` tool
 | `resume` | Resumes a paused schedule | `id` |
 | `run` | Triggers an immediate out-of-band execution | `id` |
 | `delete` | Permanently removes a task and its run history | `id` |
+| `help` | Prints every accepted task field, grouped, with one-line docs | — |
 
 > [!NOTE]
-> **Context Optimization & Migration**: Previously, 9 separate tool schemas consumed ~13.6k characters of context in every model turn. The consolidated `cron` tool cuts this footprint by ~88% down to ~1.5k characters. Legacy tool names (`cron_create_task`, `cron_schedule_task`, `cron_list_tasks`, etc.) are gracefully rejected with helpful guidance directing the model to `cron` with the matching `action`. For simple in-conversation reminders, models are instructed to recommend core `schedule_create`.
+> **Context Optimization & Migration**: the `cron` tool used to declare all 71 task fields top-level, costing ~9k characters (~2.3k tokens) of context on every model turn. It now declares the 21 fields a create/list/get/update flow needs (~2.4k characters of schema, ~70% smaller) and accepts every other field by name inside a free-form `options` object; `action: "help"` prints the grouped field list on demand. `options` is flattened before dispatch, and a top-level argument wins if both are given:
+>
+> ```json
+> cron({ "action": "create", "title": "Nightly build", "schedule": "0 2 * * *", "prompt": "npm run build",
+>        "options": { "worktree": true, "costLimitUsd": 2, "validators": [{ "type": "regex", "pattern": "build ok" }] } })
+> ```
+>
+> Legacy tool names (`cron_create_task`, `cron_schedule_task`, `cron_list_tasks`, etc.) are gracefully rejected with helpful guidance directing the model to `cron` with the matching `action`. For simple in-conversation reminders, models are instructed to recommend core `schedule_create`.
 
 Example invocation the model can make during a conversation:
 

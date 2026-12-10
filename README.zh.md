@@ -139,8 +139,8 @@ DeepSeek Harness 内置了轻量级扩展 `@deepseek-ai/dsh-schedule`，用于�
 | **主要定位** | 当前会话内的定时提醒与催办消息 | 无人值守的后台自动化执行器与任务编排引擎 |
 | **执行上下文** | 当前活动会话内 | 独立的隔离智能体会话或外部后台进程 |
 | **执行运行时** | 仅当前会话提示词（LLM） | 9 种运行时：`llm`、`script` (bash/sh)、`node`、`python`、`http` (REST/webhook)、`ssh`、`docker`、`skill`、`workflow` |
-| **模型工具** | `schedule_create`、`schedule_list`、`schedule_delete` | 统一 `cron` 工具（action: `create`、`list`、`get`、`update`、`pause`、`resume`、`run`、`delete`） |
-| **工具模式体积** | 约 1.5k 字符 | 约 1.5k 字符（由 9 个工具合并为 1 个，节省约 12k 字符上下文） |
+| **模型工具** | `schedule_create`、`schedule_list`、`schedule_delete` | 统一 `cron` 工具（action: `create`、`list`、`get`、`update`、`pause`、`resume`、`run`、`delete`、`help`） |
+| **工具模式体积** | 约 1.5k 字符 | 约 2.7k 字符：21 个顶层字段 + 一个自由格式 `options` 对象（71 个字段全部平铺时为约 9k 字符） |
 | **推送渠道** | 仅限当前会话 | 多渠道：Telegram、Discord、Slack、Webhook、Kanban、ntfy、Bark、PushPlus、语音 (TTS)、Gitea |
 | **代码修改隔离** | 无 | 临时或保留的 git worktree 隔离环境（`worktree: true`） |
 | **成本与 Token 限制** | 无 | 成本熔断防护：`costLimitUsd`、`dailyCostLimitUsd`、`tokenLimit` 自动暂停 |
@@ -162,9 +162,17 @@ DeepSeek Harness 内置了轻量级扩展 `@deepseek-ai/dsh-schedule`，用于�
 | `resume` | 恢复已暂停的调度 | `id` |
 | `run` | 触发一次立即的带外运行 | `id` |
 | `delete` | 永久删除任务及其历史 | `id` |
+| `help` | 打印全部可接受的任务字段（分组 + 单行说明） | — |
 
 > [!NOTE]
-> **上下文优化与平滑迁移**：此前 9 个单独的工具模式在每次模型轮次中消耗约 13.6k 字符。整合为单一 `cron` 工具后，模式开销减少约 88%（降至约 1.5k 字符）。旧工具名（`cron_create_task`、`cron_schedule_task`、`cron_list_tasks` 等）被优雅拦截，并返回清晰迁移提示，引导模型使用带对应 `action` 的 `cron` 工具。对于简单的会话内提醒，模型将建议使用核心内置的 `schedule_create`。
+> **上下文优化与平滑迁移**：`cron` 工具此前把 71 个任务字段全部平铺在模式里，每次模型轮次固定消耗约 9k 字符（约 2.3k token）。现在只声明 create/list/get/update 主流程需要的 21 个字段（模式约 2.4k 字符，减少约 70%），其余字段全部通过自由格式 `options` 对象按名传入；`action: "help"` 按需打印完整的分组字段说明。`options` 会在执行前摊平，同名时顶层参数优先：
+>
+> ```json
+> cron({ "action": "create", "title": "Nightly build", "schedule": "0 2 * * *", "prompt": "npm run build",
+>        "options": { "worktree": true, "costLimitUsd": 2, "validators": [{ "type": "regex", "pattern": "build ok" }] } })
+> ```
+>
+> 旧工具名（`cron_create_task`、`cron_schedule_task`、`cron_list_tasks` 等）被优雅拦截，并返回清晰迁移提示，引导模型使用带对应 `action` 的 `cron` 工具。对于简单的会话内提醒，模型将建议使用核心内置的 `schedule_create`。
 
 会话中模型可进行的调用示例：
 

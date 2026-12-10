@@ -1,3 +1,9 @@
+## 0.3.57 (2026-12-10)
+
+- feat(tools): the `cron` tool schema now declares the 21 fields a create/list/get/update flow needs plus a free-form `options` object instead of all 71 task fields top-level — the compiled schema drops from ~8.7k to ~2.4k characters, so every model turn carries ~70% less tool-schema context. Advanced fields are accepted by name inside `options`, flattened before dispatch (a top-level argument wins on collision) and type/enum-checked instead of silently coerced; `action: "help"` lists the advanced fields grouped. Idea and measurements from GitHub PR #32 by Peter-Lpt (issue #483). The exported `cronToolParameters` shape changes (core fields + `options`); the full field table is exported as `cronTaskFields`
+- fix(validators): `exitCode` validators were silently dropped — `sanitizeValidators` lowercased the type and compared it against the camelCase entry in `VALIDATOR_TYPES`, and `validateRunResult` compared the lowercased value with `exitCode`, so both rejected the check before it ran. Types are now canonicalized case-insensitively, and `exitCode` validators persist and execute (issue #483)
+- test: compact-schema coverage (schema size, options flattening, top-level-wins, type/enum rejection, help, full lifecycle) and the exitCode validator regression; 775 tests passing
+
 ## 0.3.56 (2026-12-09)
 
 - fix(server): the request guard reads the DSH `connection` service through Cordis's unchecked accessor (`ctx.get('connection')`) before falling back to the property proxy. The proxy throws for a service the plugin does not declare in `inject`, so `connection` stayed null and every non-loopback request — for example a Web UI bound to a LAN address — was rejected with `403 Forbidden: untrusted or cross-origin request` before token or same-origin checks could apply (GH #13, #366; issue #480)
