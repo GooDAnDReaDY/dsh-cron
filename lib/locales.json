@@ -181,6 +181,7 @@
     "settings.dynamicCredentialsHint": "运行时从凭据服务动态解析 credential://... 且不泄露到存储 (#335)",
     "settings.testTelegram": "🔔 测试 Telegram 发送",
     "settings.testKanban": "📋 测试 Kanban",
+    "settings.starCta": "⭐ GitHub 加星",
     "settings.sending": "正在发送...",
     "settings.checkingKanban": "正在连接 Kanban...",
     "settings.testOk": "✅ 测试消息已成功发送至 Telegram！",

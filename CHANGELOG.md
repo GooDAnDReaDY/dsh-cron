@@ -1,3 +1,32 @@
+## 0.3.60 (2026-12-14)
+
+- Fix: клиентские фрагменты больше не глотают ошибки через `void err`/`void e`; все опциональные сбои (live-logs, localStorage сайдбара, sessions.open/refresh, locale bind, disposers, styles heal, abort) идут через `noteSuppressed(label, err)` с debug-записью.
+- Test: `test/client-suppressions.test.mjs` запрещает `void` и пустые catch в `lib/client-src` и требует наличие `noteSuppressed`.
+
+## 0.3.57 (2026-12-10)
+## 0.3.59 (2026-12-12)
+
+- Fix:  теперь покрывает предрелизы 0.3 явно (`>=0.2.1-rc.2 <0.4.0-0 || >=0.3.0-alpha.1 <0.4.0-0`). Прежний диапазон не включал `0.3.0-rc.1` по правилам semver для prerelease, из-за чего загрузчик dsh 0.3.0-rc.1 отсекал бандл.
+
+## 0.3.58 (2026-12-12)
+
+- Compat: диапазоны совместимости с ядром расширены до `>=0.2.1-rc.2 <0.4.0-0`, пиры `@deepseek-ai/dsh-*` — `>=0.3.0-alpha.1 <0.4.0-0`. Проверено установкой в чистый профиль dsh 0.3.0-alpha.1.
+
+- feat(tools): the `cron` tool schema now declares the 21 fields a create/list/get/update flow needs plus a free-form `options` object instead of all 71 task fields top-level — the compiled schema drops from ~8.7k to ~2.4k characters, so every model turn carries ~70% less tool-schema context. Advanced fields are accepted by name inside `options`, flattened before dispatch (a top-level argument wins on collision) and type/enum-checked instead of silently coerced; `action: "help"` lists the advanced fields grouped. Idea and measurements from GitHub PR #32 by Peter-Lpt (issue #483). The exported `cronToolParameters` shape changes (core fields + `options`); the full field table is exported as `cronTaskFields`
+- fix(validators): `exitCode` validators were silently dropped — `sanitizeValidators` lowercased the type and compared it against the camelCase entry in `VALIDATOR_TYPES`, and `validateRunResult` compared the lowercased value with `exitCode`, so both rejected the check before it ran. Types are now canonicalized case-insensitively, and `exitCode` validators persist and execute (issue #483)
+- test: compact-schema coverage (schema size, options flattening, top-level-wins, type/enum rejection, help, full lifecycle) and the exitCode validator regression; 775 tests passing
+
+## 0.3.56 (2026-12-09)
+
+- fix(server): the request guard reads the DSH `connection` service through Cordis's unchecked accessor (`ctx.get('connection')`) before falling back to the property proxy. The proxy throws for a service the plugin does not declare in `inject`, so `connection` stayed null and every non-loopback request — for example a Web UI bound to a LAN address — was rejected with `403 Forbidden: untrusted or cross-origin request` before token or same-origin checks could apply (GH #13, #366; issue #480)
+- fix(runner): a scheduled run started in a project directory is attached to that workspace's ledger even when the task names no `workspaceId`, and a finished run session is no longer archived after disposal — runs stay visible under their project group instead of being pushed behind the Web UI's archived filter and left ungrouped (issue #480)
+- fix(client): the toggle↔layout sync is wired through `ctx.inject(['layout'])`, so a layout service that arrives after `apply` still mirrors a sidebar row selecting the panel; the main-slot screen renders `pinned` while the toggle is closed, filling the central pane immediately instead of leaving it blank until the selection reaches the toggle (issue #480)
+- test: regression coverage for the unchecked-accessor guard, the cwd workspace fallback, the visible-run-session contract (three archive assertions updated), and the late layout service; 766 tests passing
+
+## 0.3.55 (2026-12-04)
+
+- UI: добавлена нативная ссылка `⭐ Star on GitHub` в футер карточки настроек (`settings.starCta`, `en`/`zh`). (Refs: #478)
+
 ## 0.3.53 (2026-11-29)
 
 ## 0.3.54 (2026-12-01)
