@@ -381,6 +381,8 @@
     "settings.channelTemplateLabel": "{channel} 的消息模板",
     "settings.botTokenRefLabel": "Bot Token 凭据名称",
     "settings.botTokenRefPlaceholder": "例如: TELEGRAM_BOT_TOKEN",
+    "settings.feishuSecretRefLabel": "Feishu 签名密钥凭据名称",
+    "settings.feishuSecretRefPlaceholder": "例如: FEISHU_WEBHOOK_SECRET",
     "settings.apiTokenLabel": "外部 API Token",
     "settings.apiTokenPlaceholder": "用于 /dsh-cron/api/* 的 Bearer token（留空 = 关闭）",
     "settings.discordLabel": "Discord Webhook URL",

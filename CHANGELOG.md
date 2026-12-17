@@ -1,3 +1,27 @@
+## 0.3.61 (2026-12-17)
+
+- Security: source-gate теперь покрывает все приватные read-маршруты `/dsh-cron/*` (включая alias `/action`, history, runs, chains, digest, analytics, settings), а не только `/tasks`; публичными оставлены health/static/metrics (Fixes #488).
+- Security: SSRF-защита от cloud metadata проверяет каждый редирект (manual redirect + валидация `Location`) в HTTP-рантайме и preflight (Fixes #497).
+- Fix: тип задачи `swarm` добавлен в `TASK_TYPES`/`AGENT_TASK_TYPES`, выполняется через `executeSwarmTask`; swarm-подзадачи code-типов требуют подтверждения как code-executing (Fixes #489).
+- Fix: Cron-as-Code подключён к жизненному циклу (обнаружение воркспейсов при старте/появлении registry), reconciled-задачи ставятся/снимаются с планировщика, watcher обрабатывает ошибки, `origin` отражает реальный файл (Fixes #490).
+- Fix: `timeBoxMinutes` реально ограничивает дедлайн выполнения ниже `timeoutSeconds` (Fixes #491).
+- Fix: `dispatchDigest` использует корректные ключи настроек (`botToken`/`botTokenRef`, `chatId`) и объектный вызов `sendTelegramMessage`; `POST /dsh-cron/digest` доставляет отчёт и сообщает об ошибках (Fixes #492).
+- Fix: `archiveHistoryRuns` сохраняет overflow-историю при ошибке записи архива, делает fallback на копирование при Windows `EPERM` и не теряет данные (Fixes #493).
+- Fix: workWindow использует task.timezone → defaultTimezone → локальную зону вместо жёсткого UTC (Fixes #494).
+- Fix: живое изменение `defaultTimezone` переармирует активные cron-задачи, увеличение `maxConcurrent` будит очередь (Fixes #495).
+- Fix: обработчики git-diff/apply, doctor apply/revert/diagnose и analytics POST прекращают работу после ошибки `readBody` (400), без побочных действий и второго ответа (Fixes #496).
+- Fix: Feishu-канал резолвит `feishuSecretRef` и использует его для подписи; поле добавлено в карточку настроек и локали (Fixes #498).
+- Fix: невыбранные ветви decision-ноды, включая `elseTask`, получают skipped-снапшот — join-барьер all_success больше не зависает (Fixes #499).
+- Fix: исходящие вызовы вне слоя доставки (telegram/kanban test, analytics webhook, heartbeat, callback query, LLM actions) ограничены таймаутом (Fixes #500).
+- Fix: HTTP create/patch/import проходят единую `TaskSchema`-валидацию; невалидные типы полей отклоняются до записи (Fixes #501).
+- Fix: `POST /dsh-cron/analytics` резолвит `botTokenRef`, не читает несуществующий `settings.webhookUrl`, а UI не показывает «Sent!» при пустой доставке (Fixes #505).
+- Fix: GlobalBudgetManager не учитывает задачи без provider/model в лимитах чужого provider/model (Fixes #506).
+- Fix client: `shellOverlayStillMounted` вынесен в общую область видимости — панель больше не падает ReferenceError после закрытия shell.overlay (Fixes #507).
+- Fix: заявленная настройка `prReviewerEnabled` удалена из Config/документации как мёртвая (Fixes #504).
+- CI/Tests: Windows-совместимость тестов (fileURLToPath, USERPROFILE), ESLint no-undef добавлен в devDependencies и реально выполняется, регрессионные тесты на все исправления (Fixes #502, #503).
+- Docs: добавлена секция Requirements во все три README (DSH ≥0.2.1-rc.2, Node.js 20+, runtime-зависимость croner, опциональные сервисы) с точным диапазоном `engines.dsh`; убран шумный probe-лог workspaceRegistry при загрузке плагина.
+- Fix client: кнопка Digest передаёт `openAnalyticsDigest` число 7, а не React SyntheticEvent; `periodDays` остаётся числом, заголовок модалки и отправка в Telegram больше не падают на circular JSON (Fixes #511).
+
 ## 0.3.60 (2026-12-14)
 
 - Fix: клиентские фрагменты больше не глотают ошибки через `void err`/`void e`; все опциональные сбои (live-logs, localStorage сайдбара, sessions.open/refresh, locale bind, disposers, styles heal, abort) идут через `noteSuppressed(label, err)` с debug-записью.

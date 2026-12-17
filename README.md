@@ -91,6 +91,7 @@ graph TD
 ## ✨ Features & Capabilities
 
 ### 🐝 Swarm Delegation & Parallel Multi-Agent Execution (#350)
+- **Task type**: Create a task with `type: "swarm"` and provide `swarm.subtasks` (static parallel workers), or `swarm.orchestrator.prompt` (dynamic decomposition by a model); `swarm.synthesizer` optionally merges the results. Code-executing worker types require the same confirmation as other code runtimes.
 - **Controlled Worker Pool**: Configure `concurrencyLimit` (1..10, default 3) to execute independent subtasks in parallel without overloading system resources.
 - **Fault-Tolerant Decomposition**: Subtask failures are isolated; the swarm aggregates all successful results and flags partial errors gracefully.
 - **Automated Synthesis**: Aggregates worker outputs into a structured Markdown digest or delegates synthesis to a designated synthesizer model.
@@ -243,7 +244,7 @@ A finished run is delivered to every channel configured for the task — Telegra
 * **Failure isolation** — one unreachable channel is reported in the scheduler log with the other channels still delivered; a broken webhook never swallows the rest of the report.
 * **Message templates** — a global template, per-channel overrides, or a per-task template rendered from `{title} {id} {status} {output} {error} {duration} {schedule} {time} {tokens} {cost}`. Unknown placeholders are left intact, failed runs default to a failure template.
 * **`onlyOnFailure`** — globally or per task, clean runs stay silent and only `error`/`timeout` runs are dispatched.
-* **Credentials by reference** — webhook tokens and the Telegram bot token are entered as the NAME of a DSH credential (`botTokenRef`, `ntfyTokenRef`, `pushplusTokenRef`, `giteaTokenRef`); the value is resolved at send time through the DSH credentials service with an environment-variable fallback, and never travels through plugin settings. Webhook URLs and the Bark device key do embed a secret, so they are stored in the plugin settings file but are always returned masked to the browser and a masked value echoed back by the UI never overwrites the stored one.
+* **Credentials by reference** — webhook tokens and the Telegram bot token are entered as the NAME of a DSH credential (`botTokenRef`, `ntfyTokenRef`, `pushplusTokenRef`, `giteaTokenRef`, `feishuSecretRef`); the value is resolved at send time through the DSH credentials service with an environment-variable fallback, and never travels through plugin settings. Webhook URLs and the Bark device key do embed a secret, so they are stored in the plugin settings file but are always returned masked to the browser and a masked value echoed back by the UI never overwrites the stored one.
 * **Delivery timeout** — every channel request is bounded (`deliveryTimeoutMs`, default 15000 ms, editable in the settings panel or `settings.yaml`) and channels are dispatched concurrently, so one unresponsive endpoint is recorded as a failure and cannot delay the other channels or the next scheduled tick. The bound is enforced around the whole channel handler, which also covers credential resolution, which does not support abort signals.
 * **Telegram** — Markdown report with status badges (✅ / ❌), duration, schedule description and monospace output; dynamic values are escaped so odd titles cannot break the message. Credentials may be entered directly, or inherited from the `dsh-messenger-gateway` section of your DSH `settings.yaml` (best-effort fallback).
 * **Discord / Slack** — webhook delivery; Discord carries an embed coloured by run status, Slack a plain text body.
@@ -408,7 +409,7 @@ Developer-facing, no behaviour change. `parseScheduleExpression` was split into 
 - **Transient Error Retry**: Exponential backoff retry (up to 3 attempts) for transient network and provider errors (`429`, `502`, `503`, `504`, `ECONNRESET`).
 - **Network & UI Optimization**: `GET /dsh-cron/tasks` provides `ETag` and responds with `304 Not Modified`; client UI adapts polling frequency (`visibilitychange`: 30s in background tabs, 8s in active tabs).
 - **History Rotation & Archival**: Active store holds the latest 100 runs per task; older entries are automatically archived into `tasks-history-archive.json`.
-- **Autonomous PR Reviewer Recipe (#33)**: Preconfigured recipe in Template Hub with optional toggle `prReviewerEnabled` in settings.
+- **Autonomous PR Reviewer Recipe (#33)**: Preconfigured recipe in Template Hub.
 
 ### 22. Automation, Task Chaining & Observability Pack (Added in v0.2.10, #137)
 - **Two-Way Telegram Interactive Controls**: Run completion notifications include inline keyboard buttons (`🚀 Run Now`, `⏸️ Pause` / `▶️ Resume`, `📋 Last Output`). Actions are securely routed via `POST /dsh-cron/telegram/webhook` with Chat ID authorization matching plugin settings or harness defaults.
@@ -497,6 +498,13 @@ Developer-facing, no behaviour change. `parseScheduleExpression` was split into 
 - **Dead Code & Export Hygiene (#155)**: Cleaned unused legacy helpers (`CHANNEL_LABELS`, `makeInspectAsk`), stripped unnecessary exports from 16 internal modules, and wired `supportsSilentRule` directly into execution pipeline.
 
 ---
+
+## Requirements
+
+- **DSH host:** `>=0.2.1-rc.2 <0.4.0-0 || >=0.3.0-alpha.1 <0.4.0-0`, with the `webServer` and `tools` services.
+- **Node.js:** 20 or newer.
+- **Runtime dependency:** `croner` is installed automatically with the package.
+- Optional DSH services (`llm`, `agents`, `credentials`, `workspaceRegistry`, `layout`, `settings`) are used when present and degrade gracefully when missing.
 
 ## 📦 Installation
 
@@ -682,9 +690,9 @@ The dedicated parser (`lib/nl-schedule.js`) translates expressions into strict C
 
 ## 🖼️ Visual verification
 
-The scheduled-tasks panel of the release candidate, light theme: humanized weekly, multi-day and multi-hour schedules, and the action buttons staying inside the card at medium panel widths.
+The exact 0.3.61 release candidate in the light theme: the Cron plugin settings card, the new Feishu signing-secret credential reference field, and the Analytics digest modal showing the 7-day period and a delivery error status for an unconfigured Telegram channel.
 
-![dsh-cron scheduled tasks panel](media/visual-verification.png)
+![dsh-cron 0.3.61 visual acceptance](media/visual-verification.png)
 
 ## 🧪 Testing & Preflight Verification
 

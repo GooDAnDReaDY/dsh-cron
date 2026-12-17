@@ -1,6 +1,6 @@
 {
   "name": "@goodandready/dsh-cron",
-  "version": "0.3.60",
+  "version": "0.3.61",
   "packageManager": "pnpm@10.33.2",
   "description": "Background automation runner for DSH: isolated agent runs, script/HTTP/SSH/Docker runtimes, cost guard, notifications, heartbeats.",
   "type": "module",
@@ -119,7 +119,8 @@
     "@deepseek-ai/dsh-settings": "0.1.2-rc.1 || >=0.3.0-alpha.1 <0.4.0-0",
     "@deepseek-ai/dsh-tools": "0.1.2-rc.1 || >=0.3.0-alpha.1 <0.4.0-0",
     "@deepseek-ai/schemastery": "^3.18.1",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0"
   },
   "engines": {
     "dsh": ">=0.2.1-rc.2 <0.4.0-0 || >=0.3.0-alpha.1 <0.4.0-0"
