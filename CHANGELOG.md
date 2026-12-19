@@ -1,3 +1,9 @@
+## 0.3.62 (2026-12-19)
+
+- DSH 0.3 (#516): public health/metrics/locales/client.css routes declare explicit auth anonymous.
+- Security (#517): Desktop shell detection relies on verified DSH connection admission instead of unverified UA/cookie/headers; forged markers fail closed.
+- Hygiene (#518): replaced 11 silent error-suppression sites with noteSuppressed debug logging.
+
 ## 0.3.61 (2026-12-17)
 
 - Security: source-gate теперь покрывает все приватные read-маршруты `/dsh-cron/*` (включая alias `/action`, history, runs, chains, digest, analytics, settings), а не только `/tasks`; публичными оставлены health/static/metrics (Fixes #488).
