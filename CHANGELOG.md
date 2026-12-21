@@ -1,3 +1,9 @@
+## 0.3.63 (2026-12-21)
+
+- feat(agent): per-task `reasoningEffort` for `llm`, `skill` and `workflow` tasks (GitHub #33, #520) — stored through schema/API/tool/export, passed in `agentOptions` on `agents.create`/`agents.resume`, exposed in the form from the selected model's `reasoning.efforts` via `GET /dsh-cron/models`, and ignored for non-agent runtimes.
+- fix(updater): resolve the profile directory from `DSH_HOME`, the selected/named profile or an explicit `DSH_PROFILE_DIR`, align the spawned CLI `cwd`/`--profile`/environment, and disable automatic installation on profile-name/directory conflicts (#521).
+- fix(http): fall back to `conn.isTrustedRequest` + unchecked `connection.authentication.authenticate` when `conn.admit` throws the Cordis inject error on DSH 0.3, restoring authenticated `/dsh-cron/tasks` and `/dsh-cron/settings` (403 regression from #517, #525).
+
 ## 0.3.62 (2026-12-19)
 
 - DSH 0.3 (#516): public health/metrics/locales/client.css routes declare explicit auth anonymous.

@@ -142,7 +142,7 @@ DeepSeek Harness includes a lightweight built-in `@deepseek-ai/dsh-schedule` ext
 | **Execution Context** | Active conversation session | Isolated dedicated agent sessions or background runner |
 | **Runtimes** | Chat session turn only (LLM prompt) | 9 runtimes: `llm`, `script` (bash/sh), `node`, `python`, `http` (REST/webhook), `ssh`, `docker`, `skill`, `workflow` |
 | **Model Tools** | `schedule_create`, `schedule_list`, `schedule_delete` | Unified `cron` tool (action: `create`, `list`, `get`, `update`, `pause`, `resume`, `run`, `delete`, `help`) |
-| **Tool Schema Footprint** | ~1.5k characters | ~2.7k characters: 21 top-level fields plus a free-form `options` object (~9k characters with all 71 fields declared top-level) |
+| **Tool Schema Footprint** | ~1.5k characters | ~2.8k characters: 22 top-level fields plus a free-form `options` object (~9k characters with all 72 fields declared top-level) |
 | **Delivery Channels** | Current chat only | Multi-channel: Telegram, Discord, Slack, Webhook, Kanban, ntfy, Bark, PushPlus, Voice (TTS), Gitea |
 | **Code Modifying Isolation** | None | Ephemeral or retained git worktrees (`worktree: true`) |
 | **Cost & Token Limits** | None | Guard rails: `costLimitUsd`, `dailyCostLimitUsd`, `tokenLimit` auto-pausing |
@@ -156,7 +156,7 @@ Autonomous agents manage schedules directly through a single unified `cron` tool
 
 | Action | Description | Key Parameters |
 |:---|:---|:---|
-| `create` | Creates a new background scheduled task or automation job | `title`, `schedule`, `prompt`, `type`, `model`, `channels`, `delivery`, etc. |
+| `create` | Creates a new background scheduled task or automation job | `title`, `schedule`, `prompt`, `type`, `model`, `reasoningEffort`, `channels`, `delivery`, etc. |
 | `list` | Lists tasks with status, next run timestamp, tokens, and cost | `status` (`'all'`, `'active'`, `'paused'`, `'completed'`) |
 | `get` | Reads the full detailed configuration of one task | `id` |
 | `update` | Modifies an existing task in place (requires `confirmCodeSwitch: true` when switching to code-executing runtimes) | `id`, patch fields |
@@ -167,7 +167,7 @@ Autonomous agents manage schedules directly through a single unified `cron` tool
 | `help` | Prints every accepted task field, grouped, with one-line docs | — |
 
 > [!NOTE]
-> **Context Optimization & Migration**: the `cron` tool used to declare all 71 task fields top-level, costing ~9k characters (~2.3k tokens) of context on every model turn. It now declares the 21 fields a create/list/get/update flow needs (~2.4k characters of schema, ~70% smaller) and accepts every other field by name inside a free-form `options` object; `action: "help"` prints the grouped field list on demand. `options` is flattened before dispatch, and a top-level argument wins if both are given:
+> **Context Optimization & Migration**: the `cron` tool used to declare all 71 task fields top-level, costing ~9k characters (~2.3k tokens) of context on every model turn. It now declares the 22 fields a create/list/get/update flow needs (~2.5k characters of schema, ~70% smaller) and accepts every other field by name inside a free-form `options` object; `action: "help"` prints the grouped field list on demand. `options` is flattened before dispatch, and a top-level argument wins if both are given:
 >
 > ```json
 > cron({ "action": "create", "title": "Nightly build", "schedule": "0 2 * * *", "prompt": "npm run build",
@@ -221,6 +221,7 @@ Every task picks its own runtime; non-LLM runtimes need no model and consume no 
 
 ### 7. Cost Control: Fallback Model & Burn Guard
 * **Fallback Model** — A task can run on the cheap model by default and still finish on the strong one: set `fallbackModel` (and optionally `fallbackProvider`) and a failed run — `error` or `timeout` — is retried **once** on that model before the ordinary retry backoff applies. History records which model produced the result and whether the fallback was used, usage and cost of both attempts are summed, and the `{model}` template variable renders the model that finished the run. Only agent-mediated tasks (`llm`, `skill`, `workflow`) can use a fallback.
+* **Per-task reasoning effort** — Agent tasks (`llm`, `skill`, `workflow`) can set `reasoningEffort` to pin an effort level such as `low`, `medium`, `high` or `max`. The UI reads the selected model's declared `reasoning.efforts` from DSH and offers them (with the model default as an option); the value is passed through `agentOptions` together with `provider` and `model` for both new and resumed sessions. Leave it empty to keep the model's default. Non-agent runtimes ignore the field.
 * **Token & Cost Burn Guard** — Prevent runaway spending by configuring per-task limits: `costLimitUsd` (lifetime spend limit in USD), `dailyCostLimitUsd` (rolling 24-hour spend limit in USD), and `tokenLimit` (lifetime token limit). If a task exceeds any threshold, execution is halted, the task is automatically paused with `pausedReason` (`cost_limit_exceeded`, `daily_cost_limit_exceeded`, or `token_limit_exceeded`), and an alert notification is dispatched across all active channels.
 * **Event-Driven Token & Cost Extraction** — Reads real token usage from DSH session stream events (`assistant/message`, `assistant/chunk` usage, and `assistant/attempt`), accounting for uncached input, cached reads, output tokens, and paid failed attempts across retries.
 * **Rolling 24-Hour Cost Ledger** — Daily burn guard (`dailyCostLimitUsd`) maintains an independent rolling 24h cost ledger per task, preserved in `store.json`. Expenses remain fully counted across history archive rotations (beyond 100 runs) and survive daemon restarts.

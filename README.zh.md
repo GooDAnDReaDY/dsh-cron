@@ -141,7 +141,7 @@ DeepSeek Harness 内置了轻量级扩展 `@deepseek-ai/dsh-schedule`，用于�
 | **执行上下文** | 当前活动会话内 | 独立的隔离智能体会话或外部后台进程 |
 | **执行运行时** | 仅当前会话提示词（LLM） | 9 种运行时：`llm`、`script` (bash/sh)、`node`、`python`、`http` (REST/webhook)、`ssh`、`docker`、`skill`、`workflow` |
 | **模型工具** | `schedule_create`、`schedule_list`、`schedule_delete` | 统一 `cron` 工具（action: `create`、`list`、`get`、`update`、`pause`、`resume`、`run`、`delete`、`help`） |
-| **工具模式体积** | 约 1.5k 字符 | 约 2.7k 字符：21 个顶层字段 + 一个自由格式 `options` 对象（71 个字段全部平铺时为约 9k 字符） |
+| **工具模式体积** | 约 1.5k 字符 | 约 2.8k 字符：22 个顶层字段 + 一个自由格式 `options` 对象（72 个字段全部平铺时为约 9k 字符） |
 | **推送渠道** | 仅限当前会话 | 多渠道：Telegram、Discord、Slack、Webhook、Kanban、ntfy、Bark、PushPlus、语音 (TTS)、Gitea |
 | **代码修改隔离** | 无 | 临时或保留的 git worktree 隔离环境（`worktree: true`） |
 | **成本与 Token 限制** | 无 | 成本熔断防护：`costLimitUsd`、`dailyCostLimitUsd`、`tokenLimit` 自动暂停 |
@@ -155,7 +155,7 @@ DeepSeek Harness 内置了轻量级扩展 `@deepseek-ai/dsh-schedule`，用于�
 
 | 动作 (action) | 说明 | 核心参数 |
 |:---|:---|:---|
-| `create` | 创建新的后台定时任务或自动化作业 | `title`、`schedule`、`prompt`、`type`、`model`、`channels`、`delivery` 等 |
+| `create` | 创建新的后台定时任务或自动化作业 | `title`、`schedule`、`prompt`、`type`、`model`、`reasoningEffort`、`channels`、`delivery` 等 |
 | `list` | 列出任务的状态、下次运行时间、token 总量与成本估算 | `status` (`'all'`、`'active'`、`'paused'`、`'completed'`) |
 | `get` | 根据任务 ID 获取单项任务的完整配置 | `id` |
 | `update` | 就地修改现有任务（切换到代码执行运行时需 `confirmCodeSwitch: true`） | `id`、修改字段 |
@@ -166,7 +166,7 @@ DeepSeek Harness 内置了轻量级扩展 `@deepseek-ai/dsh-schedule`，用于�
 | `help` | 打印全部可接受的任务字段（分组 + 单行说明） | — |
 
 > [!NOTE]
-> **上下文优化与平滑迁移**：`cron` 工具此前把 71 个任务字段全部平铺在模式里，每次模型轮次固定消耗约 9k 字符（约 2.3k token）。现在只声明 create/list/get/update 主流程需要的 21 个字段（模式约 2.4k 字符，减少约 70%），其余字段全部通过自由格式 `options` 对象按名传入；`action: "help"` 按需打印完整的分组字段说明。`options` 会在执行前摊平，同名时顶层参数优先：
+> **上下文优化与平滑迁移**：`cron` 工具此前把 71 个任务字段全部平铺在模式里，每次模型轮次固定消耗约 9k 字符（约 2.3k token）。现在只声明 create/list/get/update 主流程需要的 22 个字段（模式约 2.5k 字符，减少约 70%），其余字段全部通过自由格式 `options` 对象按名传入；`action: "help"` 按需打印完整的分组字段说明。`options` 会在执行前摊平，同名时顶层参数优先：
 >
 > ```json
 > cron({ "action": "create", "title": "Nightly build", "schedule": "0 2 * * *", "prompt": "npm run build",
@@ -220,6 +220,7 @@ cron({
 
 ### 7. 成本控制：回退模型与支出保护（Burn Guard）
 * **回退模型** —— 任务可以默认使用便宜模型，失败时改用更强模型完成：设置 `fallbackModel`（可选 `fallbackProvider`），失败（`error` 或 `timeout`）的运行会在该模型上重试一次，之后才进入常规重试退避。历史记录会标明最终产出结果的模型以及是否使用了回退，两次尝试的用量与成本都会累计，模板变量 `{model}` 渲染完成运行的模型。回退仅适用于智能体类型（`llm`、`skill`、`workflow`）。
+* **按任务设置推理强度** —— 智能体任务（`llm`、`skill`、`workflow`）可以设置 `reasoningEffort` 来固定推理强度档位（如 `low`、`medium`、`high`、`max`）。界面会从 DSH 读取所选模型声明的 `reasoning.efforts` 并提供选项（含模型默认值）；该值会与 `provider`、`model` 一并通过 `agentOptions` 传给新建与恢复的会话。留空则沿用模型默认设置，非智能体运行时忽略该字段。
 * **Token 与成本支出保护（Burn Guard）** —— 为任务配置严格预算上限：`costLimitUsd`（总支出美元上限）、`dailyCostLimitUsd`（24小时滚动支出上限）和 `tokenLimit`（Token总数上限）。一旦达到任一阈值，任务将自动暂停并记录 `pausedReason`（`cost_limit_exceeded`、`daily_cost_limit_exceeded` 或 `token_limit_exceeded`），同时向所有配置的通知渠道发送报警通知。
 * **基于会话事件的 Token 与成本统计** —— 直接从 DSH 会话流式事件（`assistant/message`、`assistant/chunk` usage、`assistant/attempt`）中提取实际 Token 消耗，精确计入未命中输入、命中缓存读取、生成输出及重试过程中已计费的失败尝试。
 * **滑动 24 小时成本账本（24h Cost Ledger）** —— 日耗保护（`dailyCostLimitUsd`）在 `store.json` 中为每个任务维护独立的滑动 24 小时成本记录。即使历史记录超过 100 条触发归档，24 小时内的所有花费依然完整保留并能跨服务重启持续生效。
