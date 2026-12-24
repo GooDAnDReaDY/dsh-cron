@@ -6,3 +6,4 @@ dist/
 .worktrees/
 
 *.tgz
+openwiki/

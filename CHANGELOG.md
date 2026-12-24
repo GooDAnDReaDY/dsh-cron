@@ -1,3 +1,9 @@
+## 0.3.64 (2026-12-24)
+
+### Added
+- Vendored internal dsh-plugin-kit 0.2.0 into lib/kit/ (no runtime package dependency).
+- Standard files and scripts/dsh-plugin-check.mjs; npm run check:self.
+
 ## 0.3.63 (2026-12-21)
 
 - feat(agent): per-task `reasoningEffort` for `llm`, `skill` and `workflow` tasks (GitHub #33, #520) — stored through schema/API/tool/export, passed in `agentOptions` on `agents.create`/`agents.resume`, exposed in the form from the selected model's `reasoning.efforts` via `GET /dsh-cron/models`, and ignored for non-agent runtimes.
