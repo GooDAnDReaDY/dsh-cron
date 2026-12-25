@@ -7,3 +7,6 @@ dist/
 
 *.tgz
 openwiki/
+
+# local harness state (mimosa hooks)
+.mimosa/

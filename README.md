@@ -116,6 +116,13 @@ graph TD
 - **1-Click Apply & Revert**: Dedicated `/doctor/apply` and `/doctor/revert` endpoints with full revision backup (up to 10 versions preserved in `task.revisions`).
 - **Guarded Autonomous Auto-Healing**: When `autoHeal: true`, high-confidence fixes are applied automatically with a strict 24-hour rate limit to prevent repair loops.
 
+### 🚀 Growth Pack: Durable Runs, Cost Gate, Importers, Simulator & SLO (#530)
+- **Durable runs**: the run journal lives in `run-journal.jsonl` (fsync per event); startup recovery restores queued/running runs, `runId` is propagated as `DSH_CRON_RUN_ID`/`DSH_CRON_TASK_ID` (HTTP headers `X-DSH-Cron-Run-Id`/`X-DSH-Cron-Task-Id`), and redelivery skips channels that already got the run.
+- **Cost-aware gate**: set `maxRunCostUsd`; the scheduler averages the last 5 priced runs and skips a run whose predicted cost exceeds the limit (`reason: predicted_cost`), recording `predictedCostUsd` in history.
+- **Schedule importers**: `GET /dsh-cron/import/formats`, `POST /dsh-cron/import/schedule` (dry-run and apply) and the panel import modal convert crontab lines, GitHub Actions `on.schedule` workflows and Kubernetes CronJob manifests into paused draft tasks.
+- **Schedule simulator**: `GET /dsh-cron/schedule/simulate` forecasts the next runs, write-scope overlaps and duplicate schedules; `POST /dsh-cron/schedule/chain-simulate` dry-runs a chain with mocked task outcomes (`branchRules`, `elseTask`, `onSuccess`, `onFailure`). The Simulate button in the panel header shows the 7-day timeline and conflicts.
+- **SLO & incidents**: `slo` on a task (`successRatePct`, `minRuns`, `windowHours`, `maxAgeMinutes`, `notifyOnBreach`) opens one incident per task and breach kind (auto-resolved on recovery, persisted, capped at 200, notified once via task channels). Open incidents appear as a header badge and can be resolved via `POST /dsh-cron/incidents/resolve`.
+
 ### 1. Visual Task Manager & Sidebar Action
 Click the clock icon in the DSH sidebar (positioned next to the new-session button) to open the management panel:
 * **Status Filter Tabs**: toggle between **All**, **Active**, **Paused**, and **Completed** tasks.
@@ -617,6 +624,12 @@ All endpoints are served by the DSH web server under `/dsh-cron/`. Endpoints are
 | `GET` | `/dsh-cron/recipes` | Built-in recipe catalog: ready-to-use monitoring presets grouped by category, all read-only |
 | `GET` | `/dsh-cron/tasks/export` | Versioned JSON document with task configuration only — no history or counters. Channels reference credentials by name, but a task-level `env` map or HTTP headers you typed in yourself are part of the configuration and therefore appear in the file |
 | `POST` | `/dsh-cron/tasks/import` | Validates a document and applies it with `add`, `replace` or `skip`; supports a `dryRun` summary. Imported tasks always start **paused**, so a restore never fires until reviewed |
+| `GET` | `/dsh-cron/import/formats` | Supported schedule import formats: `crontab`, `github-actions`, `kubernetes-cronjob` |
+| `POST` | `/dsh-cron/import/schedule` | Parse pasted schedule text into paused draft tasks; `dryRun: true` previews without writing |
+| `GET` | `/dsh-cron/schedule/simulate` | Forecast upcoming runs (`days`, `limit`), write-scope overlaps and duplicate schedules |
+| `POST` | `/dsh-cron/schedule/chain-simulate` | Dry-run a chain from `taskId` with mocked outcomes (`mocks`, `maxDepth`) |
+| `GET` | `/dsh-cron/incidents` | List SLO incidents (`?status=open|resolved|all`) |
+| `POST` | `/dsh-cron/incidents/resolve` | Manually resolve an open incident (`{ id, by?, note? }`) |
 | `PATCH` | `/dsh-cron/tasks/:id` | Partial update (whitelisted fields only: `title`, `schedule`, `prompt`, `type`, `delivery`, `provider`, `model`, runtime settings, `channels`, `template`, notification/timeout/overlap/kanban settings, `status`, `oneShot`) |
 | `DELETE` | `/dsh-cron/tasks/:id` | Delete the task |
 | `GET` | `/dsh-cron/models` | List LLM providers; `?provider=<id>` lists models |

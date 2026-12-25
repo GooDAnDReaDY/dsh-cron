@@ -1,3 +1,22 @@
+## 0.3.65 (2026-12-25)
+
+Growth pack (issue #530) — five production capabilities plus security hardening:
+
+### Added
+- **Durable runs (#530 item 1)**: run journal moved to a side file `run-journal.jsonl` with fsync per event; recovery rehydrates QUEUED/RUNNING entries lost inside the debounce window and compacts the journal. `runId` is passed through execution and delivery. External runtimes expose `DSH_CRON_RUN_ID`/`DSH_CRON_TASK_ID`; HTTP adds `X-DSH-Cron-Run-Id`/`X-DSH-Cron-Task-Id` (explicit task headers win). Redelivery skips channels that already received the run (`markDelivered`/`hasDelivered`).
+- **Cost-aware gate (#530 item 2)**: `predictRunCost` averages the last 5 priced runs; task field `maxRunCostUsd`; a predicted cost above the limit skips the run with reason `predicted_cost`; prediction is persisted in history (`predictedCostUsd`) and shown in the panel.
+- **Schedule importers (#530 item 3)**: `lib/importers.js` parses crontab, GitHub Actions `on.schedule` and Kubernetes CronJob manifests into paused draft tasks (`origin: import:<format>`); `GET /dsh-cron/import/formats`, `POST /dsh-cron/import/schedule` (with `dryRun`) and a panel import modal.
+- **Schedule simulator (#530 item 4)**: `lib/schedule-sim.js` predicts the next runs, reports write-scope overlaps and duplicate schedules, and dry-runs chains with mocked outcomes (`branchRules`/`elseTask`/`onSuccess`/`onFailure`, cycle warnings); `GET /dsh-cron/schedule/simulate`, `POST /dsh-cron/schedule/chain-simulate` and a panel Simulate modal.
+- **SLO & incidents (#530 item 5)**: task field `slo` (`successRatePct`, `minRuns`, `windowHours`, `maxAgeMinutes`, `notifyOnBreach`) evaluated after each run and on the heartbeat sweep; `lib/incidents.js` opens one incident per task + kind, auto-resolves on recovery, persists in the store (cap 200) and notifies the task channels once; `GET /dsh-cron/incidents`, `POST /dsh-cron/incidents/resolve` and an open-incidents badge/modal in the panel.
+
+### Security
+- Preflight and self-healing commands run through `lib/shell-command.js` (spawn argv, fixed shell instead of `$SHELL`/`ComSpec`, output cap and timeout).
+- Updater install arguments validated inline in `lib/updater-install.js` (option-like values rejected, `--` before the package spec, shell disabled); `hashPath` skips symlinks and stays inside the hashed root; runner shell path no longer depends on environment variables.
+- esbuild `charset: 'utf8'` preserves the zh dictionary as UTF-8 literals — client bundle 251 425 B instead of 261 998 B.
+
+### Tests
+- 846 tests passing (growth pack items 1–3: 6+5+7; items 4–5: 8+8; hardening: 5); deep security scan: 0 findings.
+
 ## 0.3.64 (2026-12-24)
 
 ### Added

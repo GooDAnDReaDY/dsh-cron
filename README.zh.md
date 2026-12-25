@@ -115,6 +115,13 @@ graph TD
 - **一键应用与回滚**：提供 `/doctor/apply` 与 `/doctor/revert` 接口，自动保留多达 10 个历史版本（`task.revisions`）。
 - **受控自主修复**：启用 `autoHeal: true` 时，高可信度（`high`）修复自动生效，且强制 24 小时频次限制防止死循环。
 
+### 🚀 Growth Pack：持久化运行、成本门控、计划导入、模拟器与 SLO (#530)
+- **持久化运行**：运行日志写入 `run-journal.jsonl`（每条事件 fsync）；启动恢复 queued/running 运行，`runId` 以 `DSH_CRON_RUN_ID`/`DSH_CRON_TASK_ID` 传递（HTTP 头 `X-DSH-Cron-Run-Id`/`X-DSH-Cron-Task-Id`），重试投递时跳过已收到该运行的渠道。
+- **成本门控**：任务字段 `maxRunCostUsd`；调度器取最近 5 次已计价运行的平均值，预测成本超限时跳过运行（`reason: predicted_cost`），预测值写入历史 `predictedCostUsd`。
+- **计划导入**：`GET /dsh-cron/import/formats`、`POST /dsh-cron/import/schedule`（支持 dryRun）及面板导入弹窗可将 crontab 行、GitHub Actions `on.schedule` 工作流和 Kubernetes CronJob 转为暂停草稿任务。
+- **计划模拟器**：`GET /dsh-cron/schedule/simulate` 预测后续运行、write-scope 重叠与重复计划；`POST /dsh-cron/schedule/chain-simulate` 使用模拟结果对任务链做 dry-run（`branchRules`、`elseTask`、`onSuccess`、`onFailure`）。面板标题栏的 Simulate 按钮展示 7 天时间线与冲突。
+- **SLO 与事件**：任务字段 `slo`（`successRatePct`、`minRuns`、`windowHours`、`maxAgeMinutes`、`notifyOnBreach`）按任务与违规类型各开一条事件（恢复自动关闭、持久化、上限 200、通过任务渠通知一次）；未解决事件以徽标显示，可通过 `POST /dsh-cron/incidents/resolve` 关闭。
+
 ### 1. 可视化任务管理器
 点击 DSH 侧边栏中的时钟图标（位于“新会话”按钮旁）打开管理面板：
 * **状态过滤标签**：**全部**、**活跃**、**已暂停**、**已完成**。
@@ -597,6 +604,12 @@ dsh-cron:
 | `GET` | `/dsh-cron/recipes` | 内置配方目录：按类别分组的现成监控预设，全部为只读操作 |
 | `GET` | `/dsh-cron/tasks/export` | 仅含任务配置的版本化 JSON —— 不含历史与计数。渠道按名称引用凭据，但手动填写在任务中的 `env` 与 HTTP 请求头属于配置，会出现在文件里 |
 | `POST` | `/dsh-cron/tasks/import` | 校验文档并以 `add`、`replace` 或 `skip` 策略导入；支持 `dryRun` 预览。导入的任务始终为**暂停**状态，恢复不会自动触发 |
+| `GET` | `/dsh-cron/import/formats` | 支持的计划导入格式：`crontab`、`github-actions`、`kubernetes-cronjob` |
+| `POST` | `/dsh-cron/import/schedule` | 将粘贴的计划文本解析为暂停草稿任务；`dryRun: true` 仅预览不写入 |
+| `GET` | `/dsh-cron/schedule/simulate` | 预测后续运行（`days`、`limit`）、write-scope 重叠与重复计划 |
+| `POST` | `/dsh-cron/schedule/chain-simulate` | 从 `taskId` 开始以模拟结果 dry-run 任务链（`mocks`、`maxDepth`） |
+| `GET` | `/dsh-cron/incidents` | 列出 SLO 事件（`?status=open|resolved|all`） |
+| `POST` | `/dsh-cron/incidents/resolve` | 手动关闭未解决事件（`{ id, by?, note? }`） |
 | `PATCH` | `/dsh-cron/tasks/:id` | 部分更新（仅白名单字段：`title`、`schedule`、`prompt`、`type`、`delivery`、`provider`、`model`、通知/超时/重叠/Kanban 设置、`status`、`oneShot`） |
 | `DELETE` | `/dsh-cron/tasks/:id` | 删除任务 |
 | `GET` | `/dsh-cron/models` | 列出 LLM 提供方；`?provider=<id>` 列出模型 |

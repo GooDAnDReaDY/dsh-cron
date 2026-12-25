@@ -115,6 +115,13 @@ graph TD
 - **1-Click применение и откат**: API эндпоинты `/doctor/apply` и `/doctor/revert` с сохранением до 10 ревизий в `task.revisions`.
 - **Безопасная авто-починка**: При включённом `autoHeal: true` патчи с высокой уверенностью (`high`) применяются автоматически с лимитом не чаще 1 раза в сутки.
 
+### 🚀 Growth Pack: надёжные запуски, cost-гейт, импортёры, симулятор и SLO (#530)
+- **Durable-запуски**: журнал запусков вынесен в `run-journal.jsonl` (fsync на каждое событие); recovery при старте восстанавливает queued/running, `runId` передаётся как `DSH_CRON_RUN_ID`/`DSH_CRON_TASK_ID` (HTTP-заголовки `X-DSH-Cron-Run-Id`/`X-DSH-Cron-Task-Id`), повторная доставка пропускает каналы, уже получившие запуск.
+- **Cost-aware гейт**: поле `maxRunCostUsd`; планировщик усредняет последние 5 оценённых запусков и пропускает запуск при прогнозе выше лимита (`reason: predicted_cost`), прогноз пишется в историю (`predictedCostUsd`).
+- **Импортёры расписаний**: `GET /dsh-cron/import/formats`, `POST /dsh-cron/import/schedule` (dry-run и применение) и модалка Import в панели превращают строки crontab, GitHub Actions `on.schedule` и Kubernetes CronJob в paused-черновики.
+- **Симулятор расписаний**: `GET /dsh-cron/schedule/simulate` прогнозирует ближайшие запуски, пересечения write-scope и дубли расписаний; `POST /dsh-cron/schedule/chain-simulate` делает dry-run цепочки с моками результатов (`branchRules`, `elseTask`, `onSuccess`, `onFailure`). Кнопка Simulate в шапке панели показывает таймлайн на 7 дней и конфликты.
+- **SLO и инциденты**: поле `slo` (`successRatePct`, `minRuns`, `windowHours`, `maxAgeMinutes`, `notifyOnBreach`) открывает один инцидент на задачу и вид нарушения (авто-резолв при восстановлении, персист в store, лимит 200, одно уведомление через каналы задачи). Открытые инциденты видны бейджем в шапке и закрываются через `POST /dsh-cron/incidents/resolve`.
+
 ### 1. Визуальный менеджер задач
 Нажмите на иконку-часы в сайдбаре DSH (рядом с кнопкой новой сессии), чтобы открыть панель:
 * **Табы фильтрации**: **Все**, **Активные**, **На паузе**, **Завершённые**.
@@ -597,6 +604,12 @@ bash deploy.sh verify [exact-version]
 | `GET` | `/dsh-cron/recipes` | Встроенный каталог рецептов: готовые мониторинговые пресеты по категориям, все только на чтение |
 | `GET` | `/dsh-cron/tasks/export` | Версионированный JSON только с конфигурацией задач — без истории и счётчиков. Каналы ссылаются на credential по имени, но введённые вручную `env` и HTTP-заголовки задачи являются частью конфигурации и попадают в файл |
 | `POST` | `/dsh-cron/tasks/import` | Проверяет документ и применяет его стратегией `add`, `replace` или `skip`; поддерживает `dryRun`. Импортированные задачи всегда приходят **на паузе** — восстановление не сработает само |
+| `GET` | `/dsh-cron/import/formats` | Поддерживаемые форматы импорта расписаний: `crontab`, `github-actions`, `kubernetes-cronjob` |
+| `POST` | `/dsh-cron/import/schedule` | Разбор вставленного текста расписания в paused-черновики; `dryRun: true` только предпросмотр без записи |
+| `GET` | `/dsh-cron/schedule/simulate` | Прогноз ближайших запусков (`days`, `limit`), пересечений write-scope и дублей расписаний |
+| `POST` | `/dsh-cron/schedule/chain-simulate` | Dry-run цепочки от `taskId` с моками результатов (`mocks`, `maxDepth`) |
+| `GET` | `/dsh-cron/incidents` | Список SLO-инцидентов (`?status=open|resolved|all`) |
+| `POST` | `/dsh-cron/incidents/resolve` | Ручное закрытие открытого инцидента (`{ id, by?, note? }`) |
 | `PATCH` | `/dsh-cron/tasks/:id` | Частичное обновление (только whitelisted-поля: `title`, `schedule`, `prompt`, `type`, `delivery`, `provider`, `model`, настройки уведомлений/таймаута/overlap/kanban, `status`, `oneShot`) |
 | `DELETE` | `/dsh-cron/tasks/:id` | Удаление задачи |
 | `GET` | `/dsh-cron/models` | Список LLM-провайдеров; `?provider=<id>` — модели |
