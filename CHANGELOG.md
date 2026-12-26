@@ -1,3 +1,18 @@
+## 0.3.66 (2026-12-26)
+
+Ports of external GitHub PRs #34, #35 and #36 (with an audited rewrite of #36):
+
+### Fixed
+- **Resumed/borrowed persistent session model route (GitHub #34)**: after the session becomes idle and before `followup()`, the requested `prep.provider`/`prep.model` (including a fallback retry and `reasoningEffort`) is applied through `AgentModel.select()` when `current()` differs. Same-route runs stay write-free, legacy hosts without `select` log one warning, and `select()` errors propagate instead of silently using the recorded route.
+- **Live prompt anchors during a run (GitHub #35)**: `finishRun()` no longer copies the run-start `promptVersion`/`promptHistory` snapshot over the live task. The outcome is recorded on the version that actually executed inside the live history; edits made while the run was in flight keep their new anchors and entries, and an executed version already evicted from the 20-entry window is skipped rather than resurrected.
+
+### Added
+- **Auto-resume run accounting (GitHub #36, improved)**: session-targeting agent runs persist an fsynced `interruptedRun` marker before execution. After a host restart where DSH `session-auto-resume` continues the same session, a bounded watcher incrementally reads the DSH session log (multi-frame zstd or plain JSONL), accepts the first terminal `turn/end` belonging to a `session-auto-resume` continuation (interrupted/aborted turns and interactive user turns are ignored), and replaces the journal's `uncertain` placeholder with the real success/error record (actual duration, `finishedAt`, assistant output or error, `resumedAfterRestart` provenance) plus a terminal journal event. Missing logs time out to `error` (never a guessed success); manual `resolveUncertain` decisions are never overwritten; inactive task markers are cleared at start; watchers stop on stopAll/pause/remove; interrupted one-shots are reconciled without a duplicate run. A notification/delivery is not generated for the reconciled outcome.
+- `lib/resumed-run.js`: DSH-compatible session-id segment encoding, concatenated zstd frame scanner, path-confined log lookup, incremental reader and source-aware auto-resume turn tracker.
+
+### Tests
+- New regressions: PR #34 (6), PR #35 (6), PR #36 (13); total 882 passing. Preflight PASS; deep security scan 0 findings.
+
 ## 0.3.65 (2026-12-25)
 
 Growth pack (issue #530) — five production capabilities plus security hardening:

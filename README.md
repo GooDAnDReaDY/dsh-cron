@@ -117,6 +117,7 @@ graph TD
 - **Guarded Autonomous Auto-Healing**: When `autoHeal: true`, high-confidence fixes are applied automatically with a strict 24-hour rate limit to prevent repair loops.
 
 ### 🚀 Growth Pack: Durable Runs, Cost Gate, Importers, Simulator & SLO (#530)
+- **0.3.66 maintenance (GitHub #34, #35, #36)** — resumed/borrowed persistent sessions apply the requested provider/model route (including fallback and reasoning effort) before the turn; mid-run prompt edits keep their live version anchors; runs interrupted by a host restart are reconciled from the DSH session log when `session-auto-resume` continues the same session (real success/error, duration and output replace the `uncertain` placeholder; missing logs time out to an error, never a guessed success).
 - **Durable runs**: the run journal lives in `run-journal.jsonl` (fsync per event); startup recovery restores queued/running runs, `runId` is propagated as `DSH_CRON_RUN_ID`/`DSH_CRON_TASK_ID` (HTTP headers `X-DSH-Cron-Run-Id`/`X-DSH-Cron-Task-Id`), and redelivery skips channels that already got the run.
 - **Cost-aware gate**: set `maxRunCostUsd`; the scheduler averages the last 5 priced runs and skips a run whose predicted cost exceeds the limit (`reason: predicted_cost`), recording `predictedCostUsd` in history.
 - **Schedule importers**: `GET /dsh-cron/import/formats`, `POST /dsh-cron/import/schedule` (dry-run and apply) and the panel import modal convert crontab lines, GitHub Actions `on.schedule` workflows and Kubernetes CronJob manifests into paused draft tasks.

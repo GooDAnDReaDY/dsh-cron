@@ -116,6 +116,7 @@ graph TD
 - **受控自主修复**：启用 `autoHeal: true` 时，高可信度（`high`）修复自动生效，且强制 24 小时频次限制防止死循环。
 
 ### 🚀 Growth Pack：持久化运行、成本门控、计划导入、模拟器与 SLO (#530)
+- **0.3.66 维护（GitHub #34、#35、#36）** — 恢复或借用的持久会话在回合开始前通过 `AgentModel.select()` 应用指定的 provider/model（包括回退与推理强度）；运行中修改的 prompt 保留最新的版本锚点；因宿主重启中断的运行在 `session-auto-resume` 续跑同一会话后按 DSH 会话日志对账（真实 success/error、耗时与输出替换 `uncertain`；无日志则超时报 error，不猜测成功）。
 - **持久化运行**：运行日志写入 `run-journal.jsonl`（每条事件 fsync）；启动恢复 queued/running 运行，`runId` 以 `DSH_CRON_RUN_ID`/`DSH_CRON_TASK_ID` 传递（HTTP 头 `X-DSH-Cron-Run-Id`/`X-DSH-Cron-Task-Id`），重试投递时跳过已收到该运行的渠道。
 - **成本门控**：任务字段 `maxRunCostUsd`；调度器取最近 5 次已计价运行的平均值，预测成本超限时跳过运行（`reason: predicted_cost`），预测值写入历史 `predictedCostUsd`。
 - **计划导入**：`GET /dsh-cron/import/formats`、`POST /dsh-cron/import/schedule`（支持 dryRun）及面板导入弹窗可将 crontab 行、GitHub Actions `on.schedule` 工作流和 Kubernetes CronJob 转为暂停草稿任务。

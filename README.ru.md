@@ -116,6 +116,7 @@ graph TD
 - **Безопасная авто-починка**: При включённом `autoHeal: true` патчи с высокой уверенностью (`high`) применяются автоматически с лимитом не чаще 1 раза в сутки.
 
 ### 🚀 Growth Pack: надёжные запуски, cost-гейт, импортёры, симулятор и SLO (#530)
+- **Обслуживание 0.3.66 (GitHub #34, #35, #36)** — resumed/borrowed persistent-сессии применяют заданный provider/model (включая fallback и reasoning effort) до хода; правки промпта во время запуска сохраняют живые анкоры версий; запуски, прерванные рестартом хоста, сверяются по логу DSH-сессии при `session-auto-resume` (реальные success/error, длительность и вывод заменяют `uncertain`; без лога — таймаут в error, без угадывания успеха).
 - **Durable-запуски**: журнал запусков вынесен в `run-journal.jsonl` (fsync на каждое событие); recovery при старте восстанавливает queued/running, `runId` передаётся как `DSH_CRON_RUN_ID`/`DSH_CRON_TASK_ID` (HTTP-заголовки `X-DSH-Cron-Run-Id`/`X-DSH-Cron-Task-Id`), повторная доставка пропускает каналы, уже получившие запуск.
 - **Cost-aware гейт**: поле `maxRunCostUsd`; планировщик усредняет последние 5 оценённых запусков и пропускает запуск при прогнозе выше лимита (`reason: predicted_cost`), прогноз пишется в историю (`predictedCostUsd`).
 - **Импортёры расписаний**: `GET /dsh-cron/import/formats`, `POST /dsh-cron/import/schedule` (dry-run и применение) и модалка Import в панели превращают строки crontab, GitHub Actions `on.schedule` и Kubernetes CronJob в paused-черновики.
