@@ -1,3 +1,13 @@
+## 0.4.0 (2026-12-26)
+
+Full audit after the four-release cycle (0.3.67–0.3.70): scheduler/store reliability, GitOps/DAG safety and UI consistency fixes.
+
+### Fixed
+- **Scheduler & store**: superseded/aborted runs no longer release a newer run's slot or write-scope lock; `pauseTask`/`removeTask` release stale scope locks; `scheduler.runner` is assigned so input-hash uses the task cwd; `timeoutSeconds`/`executionTimeoutMs` are capped at `2147483647` ms in schema and runtimes; retry `attempts` reset only after `beginRun` succeeds; deferred work-window runs release the slot and drain the queue; `logStreamer` ignores events from an older `runId`; digest flush groups by channel set and restores only failed groups; task-level `quietHours` gets its own digest deadline; monthly archive pruning honors the largest declared `maxArchiveMonths`; an async store rename can no longer leave disk stale after an interleaved synchronous save.
+- **GitOps & DAG**: raw secrets in string `httpHeaders`/`httpBody` (JSON or raw text) are rejected; UI-only store edits are reported as conflicts instead of being silently overwritten; hand-written YAML without `scheduleText` hashes consistently; import is transactional (rollback of task/history/task-state/manifest, projected DAG/cycle validation, reserved ID refusal, slug collision avoidance, 500-file/10 MiB limits and single-pass reads); `x-dsh-cron-confirm: script` is required only when the import actually applies a code-executing task; decision nodes can no longer mix Branch/else with Success/Failure edges (client and runtime fallback to standard `onSuccess`/`onFailure` when no branch matches and no `elseTask` is set).
+- **Client UI**: settings save is gated on a successful settings load (error banner, disabled Save); Escape closes diff/replay modals first and invokes the latest dirty-check closure; edit modal takes an initial form snapshot (no false discard prompt on untouched Cancel); quick-action bar refreshes when `visible` changes; task highlight waits for the panel to open; GitOps tag edits clear stale conflict resolutions and Pull requires a fresh plan; DAG nodes/edges are keyboard-accessible with ARIA labels and focus-visible styles; CSS theme tokens apply to `[data-dsh-plugin="dsh-cron"]` surfaces too.
+- **Bundle**: `lib/client.js` is 255,198 B (below the 256,000 B soft target and 262,144 B hard limit); repeated `dsh-cron-form-group` literal extracted to `CLS_FORM_GROUP`. Tests: new `test/audit-0.4.0.test.mjs` plus GitOps/UI regression cases and notification digest coverage.
+
 ## 0.3.70 (2026-12-26)
 
 Release 4 of the four-release cycle — interactive DAG builder (#538) and GitOps Sync (#539):

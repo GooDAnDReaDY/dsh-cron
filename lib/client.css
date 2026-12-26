@@ -425,6 +425,7 @@
 .dsh-cron-d-edge.is-conflict { stroke: var(--dsh-cron-danger); }
 .dsh-cron-d-edge-hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
 .dsh-cron-d-edge-label { cursor: pointer; pointer-events: auto; }
+.dsh-cron-d-node:focus-visible, .dsh-cron-d-edge-label:focus-visible { outline: 2px solid var(--dsw-alias-focus-ring, var(--dsw-alias-label-primary)); outline-offset: 2px; }
 .dsh-cron-d-edge-label rect { fill: var(--dsw-alias-bg-layer-1); stroke: var(--edge-color, var(--dsw-alias-label-tertiary)); stroke-width: 1; }
 .dsh-cron-d-edge-label text { font-size: 10px; user-select: none; fill: var(--edge-color, var(--dsw-alias-label-tertiary)); }
 .dsh-cron-d-edge-label--onSuccess { --edge-color: var(--dsh-cron-success); }
@@ -476,7 +477,7 @@
 .dsh-cron-t-task { flex: 1 1 160px; }
 
 /* DSH theme token scope for plugin surfaces: DSH alias tokens live on the app theme container, not :root. */
-.dsh-cron-overlay, [data-dsh-cron-view], .dsh-cron-card, .dsh-cron-page, .dsh-cron-overlay-fixed, .dsh-cron-modal-overlay {
+.dsh-cron-overlay, [data-dsh-cron-view], .dsh-cron-card, .dsh-cron-page, .dsh-cron-overlay-fixed, .dsh-cron-modal-overlay, [data-dsh-plugin="dsh-cron"] {
   --dsh-cron-success: var(--dsw-alias-state-success-primary);
   --dsh-cron-success-bg: color-mix(in srgb, var(--dsh-cron-success) 10%, transparent);
   --dsh-cron-danger: var(--dsw-alias-state-error-primary);

@@ -129,6 +129,11 @@ graph TD
 - **GitOps Sync**: store selected tasks in `<workspace>/.dsh-cron/` as deterministic `<slug>.yaml` + `<slug>.prompt.md` pairs (`promptFile: ./<slug>.prompt.md`). Select tasks by `tags` or `syncToRepo: true` (both editable in the task form and `cron` tool). The **Import / Export** window has a **GitOps Sync** tab with a registered workspace selector, tag filter, diff plan (create/update/delete/conflict/unchanged), **Refresh plan**, **Export** and **Pull** buttons; conflicts compare `lastSyncedHash` and require choosing **Keep UI** or **Keep file**. Imports preserve run history/statistics and default to `deleteMissing: false`; `credential://` references are kept while raw secrets (including short env/header values) are refused; paths and symlinks are confined to `<workspace>/.dsh-cron`; no automatic git commit/push is performed.
 - **Visibility toggles**: settings `showDagBuilder` and `showGitOpsSync` can hide the DAG editor toggle and the GitOps Sync tab without disabling their APIs.
 
+### 🛡️ Full Audit Hardening (0.4.0)
+- **Scheduler & storage**: superseded runs can no longer release a newer run's slot or write-scope lock; pause/delete releases stale write-scope locks; input-hash checks use the task cwd; huge timeouts are clamped to `2147483647` ms; retry counters survive overlap skips; deferred work-window runs drain the queue; stale log-stream completions are ignored; digest flush retries only failed channel groups; task quiet hours get their own digest deadline; archive retention honors the largest `maxArchiveMonths`; interleaved sync/async store saves cannot leave disk stale.
+- **GitOps & DAG safety**: raw secrets in string headers/bodies are rejected; UI-only edits are conflicts; imports are transactional (task, history, task state and manifest roll back together), validate the projected DAG and reserved IDs, avoid slug collisions and bound file count/bytes; code-import confirmation is required only when a code task is actually applied. Decision nodes cannot mix Branch/else with Success/Failure edges, and an unmatched decision without `elseTask` falls back to `onSuccess`/`onFailure`.
+- **UI robustness**: settings cannot be saved before loading (or after a load error); Escape closes diff/replay modals first and is never a stale closure; untouched edit forms cancel without a false discard prompt; quick-action bar and task highlighting react to visibility; GitOps tag edits clear conflict choices and Pull needs a fresh plan; DAG nodes/edges are keyboard-accessible and theme tokens cover all plugin surfaces.
+
 ### 🚀 Growth Pack: Durable Runs, Cost Gate, Importers, Simulator & SLO (#530)
 - **Durable runs**: the run journal lives in `run-journal.jsonl` (fsync per event); startup recovery restores queued/running runs, `runId` is propagated as `DSH_CRON_RUN_ID`/`DSH_CRON_TASK_ID` (HTTP headers `X-DSH-Cron-Run-Id`/`X-DSH-Cron-Task-Id`), and redelivery skips channels that already got the run.
 - **Cost-aware gate**: set `maxRunCostUsd`; the scheduler averages the last 5 priced runs and skips a run whose predicted cost exceeds the limit (`reason: predicted_cost`), recording `predictedCostUsd` in history.
@@ -737,9 +742,9 @@ The dedicated parser (`lib/nl-schedule.js`) translates expressions into strict C
 
 ## 🖼️ Visual verification
 
-The exact 0.3.70 release candidate in the light theme with synthetic task and workspace data: the interactive SVG DAG editor in Edit mode with ports and the Merge barrier popover, cycle blocking with a red conflict preview, the GitOps Sync diff plan with conflict resolution, task Tags / Include in GitOps repo export fields, and the applied Pull result.
+The exact 0.4.0 release candidate in the light theme with synthetic task and workspace data: the interactive SVG DAG editor in Edit mode with ports and the Merge barrier popover, cycle blocking with a red conflict preview, the GitOps Sync diff plan with conflict resolution, task Tags / Include in GitOps repo export fields, and the applied Pull result.
 
-![dsh-cron 0.3.70 visual acceptance](media/visual-verification.png)
+![dsh-cron 0.4.0 visual acceptance](media/visual-verification.png)
 
 ## 🧪 Testing & Preflight Verification
 

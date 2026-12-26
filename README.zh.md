@@ -128,6 +128,11 @@ graph TD
 - **GitOps 同步**：在 `<workspace>/.dsh-cron/` 中以确定性 `<slug>.yaml` + `<slug>.prompt.md` 文件对保存任务（`promptFile: ./<slug>.prompt.md`）。可按 `tags` 或 `syncToRepo: true` 选择任务（均可在任务表单与 `cron` 工具中编辑）。**导入 / 导出** 窗口提供 **GitOps 同步** 标签页：已注册工作区选择、标签过滤、差异计划（新增/更新/删除/冲突/未变）、**刷新计划**、**导出** 与 **拉取**；冲突通过 `lastSyncedHash` 检测，必须显式选择 **保留界面** 或 **保留文件**。导入保留运行历史与统计，默认 `deleteMissing: false`；允许 `credential://` 引用并拒绝原始密钥（包括较短的 env/请求头值）；路径与符号链接限制在 `<workspace>/.dsh-cron` 内；不会自动执行 git commit/push。
 - **可见性开关**：设置项 `showDagBuilder` 与 `showGitOpsSync` 可隐藏 DAG 编辑切换和 GitOps 同步标签页，但不影响对应 API。
 
+### 🛡️ 完整审计加固 (0.4.0)
+- **调度器与存储**：被取代的运行不再释放新运行的槽位或写入作用域锁；暂停/删除会清理遗留作用域锁；输入哈希使用任务 cwd；超大超时钳制为 `2147483647` ms；重叠跳过不会重置重试计数；延迟工作窗口运行会排空队列；旧日志流的完成事件会被忽略；摘要刷新只重试失败的渠道路组；任务级静默时段获得独立摘要截止时间；归档保留遵循最大的 `maxArchiveMonths`；同步/异步保存交错不再让磁盘保留旧快照。
+- **GitOps 与 DAG 安全**：字符串形式的 headers/body 原始密钥会被拒绝；仅 UI 修改按冲突处理；导入为事务式（任务、历史、任务状态与清单一起回滚），校验投影 DAG 与保留 ID，避免 slug 冲突并限制文件数与总字节数；仅当实际应用代码任务时才要求代码导入确认。决策节点不能混用 Branch/else 与 Success/Failure 连线，未匹配且无 `elseTask` 的分支会回退到 `onSuccess`/`onFailure`。
+- **界面健壮性**：设置加载完成前（或加载失败后）禁止保存；Escape 优先关闭 diff/replay 且不使用过期闭包；未修改的编辑表单取消时不再误提示丢弃；快捷操作栏与任务高亮响应可见性变化；修改 GitOps 标签会清空冲突选择，Pull 需要最新计划；DAG 节点与连线支持键盘操作，主题变量覆盖插件的所有容器。
+
 ### 🚀 Growth Pack：持久化运行、成本门控、计划导入、模拟器与 SLO (#530)
 - **持久化运行**：运行日志写入 `run-journal.jsonl`（每条事件 fsync）；启动恢复 queued/running 运行，`runId` 以 `DSH_CRON_RUN_ID`/`DSH_CRON_TASK_ID` 传递（HTTP 头 `X-DSH-Cron-Run-Id`/`X-DSH-Cron-Task-Id`），重试投递时跳过已收到该运行的渠道。
 - **成本门控**：任务字段 `maxRunCostUsd`；调度器取最近 5 次已计价运行的平均值，预测成本超限时跳过运行（`reason: predicted_cost`），预测值写入历史 `predictedCostUsd`。
