@@ -241,6 +241,7 @@ Every task picks its own runtime; non-LLM runtimes need no model and consume no 
 * **Token & Cost Burn Guard** — Prevent runaway spending by configuring per-task limits: `costLimitUsd` (lifetime spend limit in USD), `dailyCostLimitUsd` (rolling 24-hour spend limit in USD), and `tokenLimit` (lifetime token limit). If a task exceeds any threshold, execution is halted, the task is automatically paused with `pausedReason` (`cost_limit_exceeded`, `daily_cost_limit_exceeded`, or `token_limit_exceeded`), and an alert notification is dispatched across all active channels.
 * **Event-Driven Token & Cost Extraction** — Reads real token usage from DSH session stream events (`assistant/message`, `assistant/chunk` usage, and `assistant/attempt`), accounting for uncached input, cached reads, output tokens, and paid failed attempts across retries.
 * **Rolling 24-Hour Cost Ledger** — Daily burn guard (`dailyCostLimitUsd`) maintains an independent rolling 24h cost ledger per task, preserved in `store.json`. Expenses remain fully counted across history archive rotations (beyond 100 runs) and survive daemon restarts.
+* **Model downgrade advisor** — the Analytics Digest modal includes a **Cost Optimization** block that ranks expensive recurring model tasks over the last 7 or 30 days (with `minRuns`, `minSuccessRate` and optional cost thresholds), lists models discovered dynamically from DSH together with savings forecasts when pricing metadata is available, and runs an isolated read-only A/B benchmark of up to 3 recent successful inputs (`POST /dsh-cron/tasks/:id/model-benchmark`). Results show original vs candidate output, cost, duration, savings % and USD/month, plus an optional equivalence score; switching the task to the candidate model is always an explicit one-click PATCH. No vendor model names are hardcoded.
 
 ### 8. Session Integration & Permissions
 * **Real Assistant Output & Terminal Status Extraction** — Isolates current turn session events, extracts the actual assistant message text (excluding previous turn history in persistent sessions), and validates terminal turn status (`turn/end` errors or interruptions) to guarantee accurate reporting, chaining, and structured action execution.
@@ -263,6 +264,8 @@ A finished run is delivered to every channel configured for the task — Telegra
 * **`onlyOnFailure`** — globally or per task, clean runs stay silent and only `error`/`timeout` runs are dispatched.
 * **Credentials by reference** — webhook tokens and the Telegram bot token are entered as the NAME of a DSH credential (`botTokenRef`, `ntfyTokenRef`, `pushplusTokenRef`, `giteaTokenRef`, `feishuSecretRef`); the value is resolved at send time through the DSH credentials service with an environment-variable fallback, and never travels through plugin settings. Webhook URLs and the Bark device key do embed a secret, so they are stored in the plugin settings file but are always returned masked to the browser and a masked value echoed back by the UI never overwrites the stored one.
 * **Delivery timeout** — every channel request is bounded (`deliveryTimeoutMs`, default 15000 ms, editable in the settings panel or `settings.yaml`) and channels are dispatched concurrently, so one unresponsive endpoint is recorded as a failure and cannot delay the other channels or the next scheduled tick. The bound is enforced around the whole channel handler, which also covers credential resolution, which does not support abort signals.
+* **Digest batching & quiet hours** — set `deliveryMode: "digest"` (or `quietHours: "22:00-08:00"`) globally or per task; non-critical notifications accumulate in a persistent FIFO queue (`notification-queue.json`, cap 200) and flush on `digestSchedule` (cron or `hourly`/`daily`/`weekly`) or via **Flush digest now** in the delivery settings. Digests group events by task/status with total cost and are split into chunks under chat length limits. Urgent escalations, recovery notices and Burn Guard alerts bypass quiet hours and digest.
+* **Alert escalation** — task `escalation: { notifyAfterFailures, urgentAfterFailures?, notifyOnRecovery }` tracks `consecutiveFailures`: failures below `notifyAfterFailures` are recorded in history without notifying, `urgentAfterFailures` sends immediately, and the first success after a failure series sends a short "Recovered after N failures" notice.
 * **Telegram** — Markdown report with status badges (✅ / ❌), duration, schedule description and monospace output; dynamic values are escaped so odd titles cannot break the message. Credentials may be entered directly, or inherited from the `dsh-messenger-gateway` section of your DSH `settings.yaml` (best-effort fallback).
 * **Discord / Slack** — webhook delivery; Discord carries an embed coloured by run status, Slack a plain text body.
 * **ntfy / Bark / PushPlus** — mobile push with a topic/device key and an optional bearer token; the Bark title and text travel in the request path.
@@ -598,6 +601,9 @@ dsh-cron:
 | `template` | `string` | `""` | Global message template with `{title}`/`{status}`/`{duration}`/… placeholders; empty = built-in text |
 | `channelTemplates` | `object` | `{}` | Per-channel template overrides keyed by channel id (`telegram`, `discord`, …) |
 | `deliveryTimeoutMs` | `number` | `15000` | Per-channel delivery timeout; a slower endpoint is recorded as a delivery failure and does not delay the other channels or the next tick |
+| `deliveryMode` | `string` | `"immediate"` | `immediate` or `digest` delivery mode (task field overrides global) |
+| `quietHours` | `string` | `""` | Quiet-hours window (e.g. `22:00-08:00`, timezone-aware); non-critical notifications wait in the digest queue |
+| `digestSchedule` | `string` | `""` | Digest flush schedule (cron or `hourly`/`daily`/`weekly`; empty = quiet-hours end) |
 | `discordWebhookUrl` / `slackWebhookUrl` | `string` | `""` | Webhook URLs for the Discord and Slack channels |
 | `ntfyUrl` / `ntfyTopic` / `ntfyTokenRef` | `string` | `"https://ntfy.sh"` / `""` / `""` | ntfy server, topic and an optional token credential name (sent as `Authorization: Bearer …`) |
 | `barkServerUrl` / `barkKey` | `string` | `"https://api.day.app"` / `""` | Bark server and device key (key, title and text travel in the request path) |
@@ -644,6 +650,9 @@ All endpoints are served by the DSH web server under `/dsh-cron/`. Endpoints are
 | `DELETE` | `/dsh-cron/tasks/:id/state/:key` | Delete one task-state key |
 | `GET` | `/dsh-cron/tasks/:id/runs/diff` | Compare two runs (`?from=<runId>&to=<runId>&format=unified|side-by-side`); defaults to the latest two |
 | `POST` | `/dsh-cron/tasks/:id/runs/:runId/replay` | Run one replay-sandbox step with optional `{ overrides: { prompt, script, model, inputSnapshot } }`; cron side effects stay blocked |
+| `GET` / `POST` | `/dsh-cron/notifications/flush` | Digest queue status / flush pending notifications immediately |
+| `GET` | `/dsh-cron/cost-advisor` | Rank expensive recurring model tasks with candidate savings (`?days=7\|30`) |
+| `POST` | `/dsh-cron/tasks/:id/model-benchmark` | Isolated A/B benchmark of `candidateModel` over 1–3 recent successful inputs (`sampleCount`, `candidateProvider`, `evaluateEquivalence`) |
 | `PATCH` | `/dsh-cron/tasks/:id` | Partial update (whitelisted fields only: `title`, `schedule`, `prompt`, `type`, `delivery`, `provider`, `model`, runtime settings, `channels`, `template`, notification/timeout/overlap/kanban settings, `status`, `oneShot`) |
 | `DELETE` | `/dsh-cron/tasks/:id` | Delete the task |
 | `GET` | `/dsh-cron/models` | List LLM providers; `?provider=<id>` lists models |
@@ -718,9 +727,9 @@ The dedicated parser (`lib/nl-schedule.js`) translates expressions into strict C
 
 ## 🖼️ Visual verification
 
-The exact 0.3.68 release candidate in the light theme with synthetic task data: the Scheduled tasks panel, the task form with semantic change filter, run history with Compare/Replay and the suppressed badge, the visibility settings toggles (enabled and disabled), the run comparison modal, the Replay in Sandbox result with blocked side effects, the hidden-controls state, and the installed version.
+The exact 0.3.69 release candidate in the light theme with synthetic task and model data: notification batching settings (delivery mode, quiet hours, digest schedule, Flush digest now), task-form alert escalation fields, the Cost Optimization block with candidate savings, the isolated benchmark comparison with equivalence scores and the applied model switch, and the installed version.
 
-![dsh-cron 0.3.68 visual acceptance](media/visual-verification.png)
+![dsh-cron 0.3.69 visual acceptance](media/visual-verification.png)
 
 ## 🧪 Testing & Preflight Verification
 

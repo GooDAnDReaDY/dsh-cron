@@ -1,3 +1,20 @@
+## 0.3.69 (2026-12-26)
+
+Release 3 of the four-release cycle — notification batching/escalation (#536) and model downgrade advisor (#537):
+
+### Added
+- **Notification batching and quiet hours (#536)**: new `lib/notification-queue.js` with persistent FIFO queue (`notification-queue.json`, cap 200) and grouped digest rendering with chunk splitting under chat length limits. Global settings `deliveryMode` (`immediate` default | `digest`), `quietHours` (e.g. `22:00-08:00`, timezone-aware), `digestSchedule` (cron or `hourly`/`daily`/`weekly`), task-level overrides (`deliveryMode`, `quietHours`, `digestSchedule`), scheduler timer for scheduled flushes, `GET/POST /dsh-cron/notifications/flush` (status and manual flush), and a **Flush digest now** button in the delivery settings card.
+- **Alert escalation (#536)**: task field `escalation: { notifyAfterFailures, urgentAfterFailures?, notifyOnRecovery }` with persisted `consecutiveFailures`; failures below threshold are recorded silently, `urgentAfterFailures` bypasses quiet hours/digest, and the first success after a failure series sends a short recovery notice. Burn Guard alerts are always urgent.
+- **Model downgrade advisor (#537)**: new `lib/cost-advisor.js` ranks expensive recurring model tasks (7/30 days, `minRuns`, `minSuccessRate`, `minCostUsd`/`minCostShare`) over dynamically discovered DSH providers/models, with savings forecasts when model pricing metadata is available. New `GET /dsh-cron/cost-advisor`, `POST /dsh-cron/tasks/:id/model-benchmark` (1–3 recent successful inputs, isolated read-only replay with budgets and optional equivalence scoring), and a **Cost Optimization** block in the Analytics Digest modal with candidate selection, side-by-side outputs, savings and one-click **Switch task to this model**.
+- **UI and locales**: Quiet hours/digest settings in the delivery form, escalation fields in the task form, Cost Optimization UI; new English/Chinese strings sent to `goodandready/dsh-russian-lang`.
+
+### Fixed / Audit
+- Client bundle identifier minification (`minifyIdentifiers: true` + `keepNames: true`) reduces `lib/client.js` to ~234 KiB, creating headroom for the remaining releases while preserving function names; bundle contract tests now assert on unminified client sources/stable string literals and runtime behavior instead of renamed identifiers.
+- Task form dirty-state snapshot includes escalation fields; escalation values normalize on create/patch/HTTP paths; digest output is generated under the template engine's 2000-character field cap.
+
+### Tests
+- New suites `test/notification-digest-escalation.test.mjs` and `test/cost-advisor.test.mjs`; total 941 tests passing. Preflight PASS; deep security scan 0 findings.
+
 ## 0.3.68 (2026-12-26)
 
 Release 2 of the four-release cycle — run-to-run diff/semantic drift (#534) and replay/time-travel sandbox (#535):

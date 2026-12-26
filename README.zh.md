@@ -240,6 +240,7 @@ cron({
 * **Token 与成本支出保护（Burn Guard）** —— 为任务配置严格预算上限：`costLimitUsd`（总支出美元上限）、`dailyCostLimitUsd`（24小时滚动支出上限）和 `tokenLimit`（Token总数上限）。一旦达到任一阈值，任务将自动暂停并记录 `pausedReason`（`cost_limit_exceeded`、`daily_cost_limit_exceeded` 或 `token_limit_exceeded`），同时向所有配置的通知渠道发送报警通知。
 * **基于会话事件的 Token 与成本统计** —— 直接从 DSH 会话流式事件（`assistant/message`、`assistant/chunk` usage、`assistant/attempt`）中提取实际 Token 消耗，精确计入未命中输入、命中缓存读取、生成输出及重试过程中已计费的失败尝试。
 * **滑动 24 小时成本账本（24h Cost Ledger）** —— 日耗保护（`dailyCostLimitUsd`）在 `store.json` 中为每个任务维护独立的滑动 24 小时成本记录。即使历史记录超过 100 条触发归档，24 小时内的所有花费依然完整保留并能跨服务重启持续生效。
+* **模型降级顾问** —— Analytics Digest 弹窗新增 **Cost Optimization** 区块，按最近 7/30 天历史对高成本且稳定的模型任务排名（支持 `minRuns`、`minSuccessRate` 及成本阈值），动态列出 DSH 可用模型（有价格元数据时显示节省预估），并可通过 `POST /dsh-cron/tasks/:id/model-benchmark` 对最近 1–3 次成功输入执行隔离只读 A/B 基准测试。结果并排展示原输出/候选输出、成本、耗时、节省百分比与每月美元估算及可选的等价性评分；切换模型必须由用户点击按钮触发 PATCH。代码不硬编码任何厂商模型名称。
 
 ### 8. 会话集成与权限
 * **真实智能体输出与终端状态捕获** —— 隔离当前轮次的会话事件，提取最终真实的智能体回复文本（持久会话中自动排除以往历史轮次），并严格校验轮次终止状态（带有错误或中断的 `turn/end`），确保任务失败能准确反映到执行历史、链路调用及结构化指令中。
@@ -263,6 +264,8 @@ cron({
 * **`onlyOnFailure`** —— 全局或按任务生效：成功运行静默，仅发送 `error`/`timeout`。
 * **凭据按名称引用** —— webhook token 与 Telegram bot token 填写 DSH 凭据的名称（`botTokenRef`、`ntfyTokenRef`、`pushplusTokenRef`、`giteaTokenRef`、`feishuSecretRef`），发送时通过 DSH credentials 服务解析，并可回退到环境变量，且绝不会经过插件设置。webhook URL 与 Bark 设备键本身内嵌密钥，因此保存在插件设置文件中，但返回浏览器时始终为掩码，界面回传的掩码值也不会覆盖已保存的值。
 * **投递超时** —— 每个渠道请求都有上限（`deliveryTimeoutMs`，默认 15000 毫秒，可在设置面板或 `settings.yaml` 中调整），且各渠道并发发送：无响应的端点只记录为失败，不会拖慢其他渠道或下一次调度。限制作用于整个渠道处理过程，也覆盖凭据解析——它不支持 abort 信号。
+* **摘要汇总与静默时段** —— 全局或按任务设置 `deliveryMode: "digest"`（或 `quietHours: "22:00-08:00"`）；非关键通知进入持久化 FIFO 队列（`notification-queue.json`，上限 200 条），按 `digestSchedule`（cron 或 `hourly`/`daily`/`weekly`）或在投递设置中点击 **Flush digest now** 刷新。摘要按任务/状态分组并统计总成本，按聊天长度限制自动拆分为多条消息。紧急升级、恢复通知与 Burn Guard 警报会绕过静默时段和摘要汇总。
+* **警报升级** —— 任务字段 `escalation: { notifyAfterFailures, urgentAfterFailures?, notifyOnRecovery }` 记录 `consecutiveFailures`：低于 `notifyAfterFailures` 的失败只写入历史不通知，达到 `urgentAfterFailures` 时立即发送，失败后首次成功会发送简短的 “Recovered after N failures” 恢复通知。
 * **Telegram** —— 带状态徽标（✅ / ❌）、耗时、调度描述与等宽输出块的 Markdown 报告；动态值会被转义。凭据可直接填写，或从 DSH `settings.yaml` 的 `dsh-messenger-gateway` 段继承（尽力而为）。
 * **Discord / Slack** —— 通过 webhook 投递：Discord 使用按运行状态着色的 embed，Slack 使用纯文本正文。
 * **ntfy / Bark / PushPlus** —— 移动推送，支持主题/设备键与可选 bearer token；Bark 的标题与正文放在请求路径中，PushPlus 端点可指向自建代理。
@@ -579,6 +582,9 @@ dsh-cron:
 | `template` | `string` | `""` | 带 `{title}`/`{status}`/`{duration}` 等占位符的全局消息模板；留空使用内置文本 |
 | `channelTemplates` | `object` | `{}` | 按渠道 ID 覆盖模板（`telegram`、`discord` 等） |
 | `deliveryTimeoutMs` | `number` | `15000` | 每个渠道的投递超时；超时的端点记为失败，不拖慢其他渠道或下一次调度 |
+| `deliveryMode` | `string` | `"immediate"` | 投递模式：`immediate` 或 `digest`（任务字段可覆盖全局设置） |
+| `quietHours` | `string` | `""` | 静默时段（如 `22:00-08:00`，考虑时区）；非关键通知进入摘要队列等待发送 |
+| `digestSchedule` | `string` | `""` | 摘要刷新计划（cron 或 `hourly`/`daily`/`weekly`；留空则在静默时段结束时） |
 | `discordWebhookUrl` / `slackWebhookUrl` | `string` | `""` | Discord 与 Slack 渠道的 webhook 地址 |
 | `ntfyUrl` / `ntfyTopic` / `ntfyTokenRef` | `string` | `"https://ntfy.sh"` / `""` / `""` | ntfy 服务器、主题与可选的 token 凭据名称（以 `Authorization: Bearer …` 发送） |
 | `barkServerUrl` / `barkKey` | `string` | `"https://api.day.app"` / `""` | Bark 服务器与设备键（键、标题和正文位于请求路径中） |
@@ -623,6 +629,9 @@ dsh-cron:
 | `GET` / `PUT` / `PATCH` / `DELETE` | `/dsh-cron/tasks/:id/state` | 读取、替换、合并或清空任务 KV 状态（上限 64 KiB / 100 键） |
 | `DELETE` | `/dsh-cron/tasks/:id/state/:key` | 删除单个状态键 |
 | `GET` | `/dsh-cron/tasks/:id/runs/diff` | 比较两次运行（`?from=&to=&format=unified|side-by-side`），默认最近两次 |
+| `GET` / `POST` | `/dsh-cron/notifications/flush` | 查询摘要队列状态 / 立即刷新待发通知 |
+| `GET` | `/dsh-cron/cost-advisor` | 按最近 7/30 天历史列出高成本模型任务及候选模型节省预估 |
+| `POST` | `/dsh-cron/tasks/:id/model-benchmark` | 对 1–3 条最近成功输入执行隔离 A/B 基准测试（`candidateModel`、`sampleCount`、`candidateProvider`、`evaluateEquivalence`） |
 | `POST` | `/dsh-cron/tasks/:id/runs/:runId/replay` | 执行单步 Replay 沙箱，支持 `{ overrides: { prompt, script, model, inputSnapshot } }`；阻止 cron 副作用 |
 | `PATCH` | `/dsh-cron/tasks/:id` | 部分更新（仅白名单字段：`title`、`schedule`、`prompt`、`type`、`delivery`、`provider`、`model`、通知/超时/重叠/Kanban 设置、`status`、`oneShot`） |
 | `DELETE` | `/dsh-cron/tasks/:id` | 删除任务 |
