@@ -469,6 +469,22 @@
     "incidents.title": "未解决的 SLO 事件",
     "incidents.empty": "没有未解决的事件",
     "incidents.resolve": "解决",
-    "incidents.failed": "解决失败: {error}"
+    "incidents.failed": "解决失败: {error}",
+    "distill.action": "从会话提炼",
+    "distill.loading": "提炼中...",
+    "distill.hint": "从当前会话生成任务草稿",
+    "distill.failed": "提炼失败: {error}",
+    "distill.cancelled": "已取消提炼。",
+    "state.tab": "状态 (KV)",
+    "state.loading": "加载状态中...",
+    "state.empty": "暂无保存的状态。",
+    "state.updatedAt": "更新时间: {time}",
+    "state.editJson": "编辑 JSON",
+    "state.save": "保存",
+    "state.reset": "重置状态",
+    "state.resetConfirm": "确定重置所有任务状态？",
+    "state.failed": "状态操作失败: {error}",
+    "state.invalidJson": "JSON 无效: {error}",
+    "state.mustBeObject": "状态必须是 JSON 对象"
   }
 }

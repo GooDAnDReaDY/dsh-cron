@@ -116,6 +116,7 @@ graph TD
 - **受控自主修复**：启用 `autoHeal: true` 时，高可信度（`high`）修复自动生效，且强制 24 小时频次限制防止死循环。
 
 ### 🚀 Growth Pack：持久化运行、成本门控、计划导入、模拟器与 SLO (#530)
+- **0.3.67 功能包（#532、#533）** — **从会话提炼**：通过 `POST /dsh-cron/sessions/:sessionId/distill` 与弹窗按钮把 DSH 对话转为可审阅的 cron 任务草稿（密钥清洗、计划/工作区校验、fail-closed 错误、仅手动保存）。**任务 KV 状态**：按任务/共享持久化状态（`{{state.key}}` / `{{state.nested.key}}` 及默认值、`DSH_CRON_STATE_JSON`、本地 `DSH_CRON_STATE_FILE` 交接、外部运行时 stdout 状态标记、绑定当前运行任务的 `state_get`/`state_set`/`state_delete` 智能体操作、HTTP `/dsh-cron/tasks/:id/state`，以及带 Edit JSON / Reset 的 State (KV) 标签页）。
 - **0.3.66 维护（GitHub #34、#35、#36）** — 恢复或借用的持久会话在回合开始前通过 `AgentModel.select()` 应用指定的 provider/model（包括回退与推理强度）；运行中修改的 prompt 保留最新的版本锚点；因宿主重启中断的运行在 `session-auto-resume` 续跑同一会话后按 DSH 会话日志对账（真实 success/error、耗时与输出替换 `uncertain`；无日志则超时报 error，不猜测成功）。
 - **持久化运行**：运行日志写入 `run-journal.jsonl`（每条事件 fsync）；启动恢复 queued/running 运行，`runId` 以 `DSH_CRON_RUN_ID`/`DSH_CRON_TASK_ID` 传递（HTTP 头 `X-DSH-Cron-Run-Id`/`X-DSH-Cron-Task-Id`），重试投递时跳过已收到该运行的渠道。
 - **成本门控**：任务字段 `maxRunCostUsd`；调度器取最近 5 次已计价运行的平均值，预测成本超限时跳过运行（`reason: predicted_cost`），预测值写入历史 `predictedCostUsd`。

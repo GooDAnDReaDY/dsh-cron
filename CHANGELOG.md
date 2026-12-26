@@ -1,3 +1,19 @@
+## 0.3.67 (2026-12-26)
+
+Release 1 of the four-release cycle — session-to-cron distillation (#532) and shared task KV state (#533):
+
+### Added
+- **Session-to-Cron distillation (#532)**: `lib/session-distiller.js` reads bounded session history through the host session service (`sessionController.events`, with a live-session fallback), sanitizes secrets before and after the model call, requests a strict JSON draft (`name`, `prompt`, `schedule`, `runtime`, `workspaceId`, `cwd`, `preflight`, `warnings`), validates the suggested schedule and workspace, and fails closed on missing sessions, invalid JSON or unavailable models. New `POST /dsh-cron/sessions/:sessionId/distill` route; the task modal opened from a session has a "Distill from session" action with loading/cancel and a warnings banner, filling fields for manual review and save only. The `+ Cron` session preset now actually propagates `targetSessionId` into the form.
+- **Task KV state (#533)**: `lib/store/task-state.js` stores per-task (`task:<id>`) and optional shared (`shared:<namespace>`) JSON state under `<data-dir>/task-state/` with atomic temp+fsync+rename writes, 64 KiB / 100-key / depth / node limits, prototype-pollution guards, raw-secret rejection and automatic cleanup when a task is deleted. `lib/prompt-interpolation.js` supports `{{state.key}}`, `{{state.nested.key}}`, `{state.key}` and `{{state.key|default}}` (missing keys render empty/default), exposes `DSH_CRON_STATE_JSON`, and local script/node/python runs get a pre-populated `DSH_CRON_STATE_FILE` handoff; stdout markers `DSH_CRON_STATE_UPDATE:` (merge) and `DSH_CRON_STATE_REPLACE:` (replace) apply only to external runtimes and are stripped from output. The unified `cron` tool accepts `state_get`, `state_set`, `state_delete` (aliases `cron_state_get`/`cron_state_set`/`cron_state_delete`), bound to the running task session (ambiguous shared-session bindings fail closed) with `sharedNamespace` for shared state.
+- **State HTTP API & UI (#533)**: `GET/PUT/PATCH/DELETE /dsh-cron/tasks/:id/state` and `DELETE /dsh-cron/tasks/:id/state/:key`; the edit-task modal has a "State (KV)" tab with key-value table, updated time, Edit JSON and Reset state. New English/Chinese strings; client bundle 260,087 B (<256 KiB).
+
+### Fixed
+- Session quick action `+ Cron` dropped `targetSessionId` because the preset branch never copied it into the form state.
+- Client code-execution confirmation header now also covers `shell` preflight checks, matching the server's `isCodeExecutionIntroduced` gate.
+
+### Tests
+- New suites `test/task-state.test.mjs` and `test/session-distiller.test.mjs`; coalesced `LLM` cancellation and state isolation regressions. Preflight PASS; deep security scan 0 findings.
+
 ## 0.3.66 (2026-12-26)
 
 Ports of external GitHub PRs #34, #35 and #36 (with an audited rewrite of #36):
