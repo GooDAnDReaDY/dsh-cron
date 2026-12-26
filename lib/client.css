@@ -7,7 +7,7 @@
         --dsh-cron-info-bg: color-mix(in srgb, var(--dsh-cron-info) 12%, transparent);
         --dsh-cron-accent: var(--dsw-alias-state-info-primary);
         --dsh-cron-accent-bg: color-mix(in srgb, var(--dsh-cron-accent) 12%, transparent);
-        --dsh-cron-warning: var(--dsw-alias-state-warning-primary);
+        --dsh-cron-warning: var(--dsw-alias-state-warn-primary);
         --dsh-cron-warning-bg: color-mix(in srgb, var(--dsh-cron-warning) 12%, transparent);
       }
       [data-pane=conversation], [class*=centerCol] {
@@ -394,3 +394,97 @@
 .dsh-cron-ico-download { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpolyline points='7 10 12 15 17 10'/%3E%3Cline x1='12' y1='15' x2='12' y2='3'/%3E%3C/svg%3E"); }
 .dsh-cron-ico-upload { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3Cpolyline points='17 8 12 3 7 8'/%3E%3Cline x1='12' y1='3' x2='12' y2='15'/%3E%3C/svg%3E"); }
 .dsh-cron-ico-telegram { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8-1.7 8.01c-.13.58-.47.72-.95.45l-2.6-1.92-1.25 1.21c-.14.14-.26.26-.53.26l.19-2.64 4.81-4.35c.21-.19-.05-.29-.32-.11L8.34 13.5 5.78 12.7c-.56-.17-.57-.56.12-.83l10-3.86c.46-.17.87.11.74.79z'/%3E%3C/svg%3E"); }
+
+/* Interactive DAG builder (#538) and GitOps Sync tab (#539) */
+.dsh-cron-d-modal { max-width: 1120px; width: 96vw; max-height: 90vh; display: flex; flex-direction: column; }
+.dsh-cron-t-modal { max-width: 760px; }
+.dsh-cron-d-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid var(--dsw-alias-border-l2); padding-bottom: 12px; }
+.dsh-cron-d-title { margin: 0; display: flex; align-items: center; gap: 8px; }
+.dsh-cron-d-runid { font-size: 11px; color: var(--dsw-alias-label-secondary); margin-top: 4px; font-family: monospace; }
+.dsh-cron-d-head-right { display: flex; align-items: center; gap: 8px; }
+.dsh-cron-d-mode-btn { font-size: 12px; padding: 5px 10px; }
+.dsh-cron-d-body { flex: 1; overflow-y: auto; padding: 14px 0; min-height: 280px; }
+.dsh-cron-d-legend { display: flex; gap: 12px; font-size: 11px; color: var(--dsw-alias-label-secondary); padding: 0 4px 8px; }
+.dsh-cron-d-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; background: var(--dsw-alias-label-tertiary); }
+.dsh-cron-d-dot-ok { background: var(--dsh-cron-success); }
+.dsh-cron-d-dot-fail { background: var(--dsh-cron-danger); }
+.dsh-cron-d-banner { margin-bottom: 8px; }
+.dsh-cron-d-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; padding: 8px 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-2); font-size: 12px; }
+.dsh-cron-d-toolbar .dsh-cron-hint { margin: 0; flex: 1 1 220px; }
+.dsh-cron-d-toolbar select { max-width: 190px; font-size: 12px; }
+.dsh-cron-d-toolbar button { font-size: 12px; padding: 4px 9px; }
+.dsh-cron-d-parent-hint { font-size: 11px; color: var(--dsw-alias-label-tertiary); flex-basis: 100%; }
+.dsh-cron-d-canvas { position: relative; min-width: 100%; background: var(--dsw-alias-bg-layer-2); border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; overflow-x: auto; overflow-y: hidden; }
+.dsh-cron-d-stage { position: relative; }
+.dsh-cron-d-svg { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.dsh-cron-d-edge { fill: none; }
+.dsh-cron-d-edge--onSuccess { stroke: var(--dsh-cron-success); }
+.dsh-cron-d-edge--onFailure { stroke: var(--dsh-cron-danger); }
+.dsh-cron-d-edge--branch, .dsh-cron-d-edge--branch_else { stroke: var(--dsh-cron-warning); }
+.dsh-cron-d-edge--dependsOn { stroke: var(--dsw-alias-label-tertiary); }
+.dsh-cron-d-edge.is-conflict { stroke: var(--dsh-cron-danger); }
+.dsh-cron-d-edge-hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
+.dsh-cron-d-edge-label { cursor: pointer; pointer-events: auto; }
+.dsh-cron-d-edge-label rect { fill: var(--dsw-alias-bg-layer-1); stroke: var(--edge-color, var(--dsw-alias-label-tertiary)); stroke-width: 1; }
+.dsh-cron-d-edge-label text { font-size: 10px; user-select: none; fill: var(--edge-color, var(--dsw-alias-label-tertiary)); }
+.dsh-cron-d-edge-label--onSuccess { --edge-color: var(--dsh-cron-success); }
+.dsh-cron-d-edge-label--onFailure { --edge-color: var(--dsh-cron-danger); }
+.dsh-cron-d-edge-label--branch, .dsh-cron-d-edge-label--branch_else { --edge-color: var(--dsh-cron-warning); }
+.dsh-cron-d-edge-label--dependsOn { --edge-color: var(--dsw-alias-label-tertiary); }
+.dsh-cron-d-edge-label .dsh-cron-d-edge-x { font-size: 11px; font-weight: 700; fill: var(--dsh-cron-danger); }
+.dsh-cron-d-preview { fill: none; stroke: var(--dsw-alias-label-secondary); stroke-width: 1.8; stroke-dasharray: 5 4; pointer-events: none; }
+.dsh-cron-d-conflict { fill: none; stroke: var(--dsh-cron-danger); stroke-width: 2.8; stroke-dasharray: 5 4; pointer-events: none; }
+.dsh-cron-d-node { position: absolute; z-index: 2; width: 196px; height: 148px; box-sizing: border-box; background: var(--dsw-alias-bg-layer-1); border: 1.5px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 9px 10px; display: flex; flex-direction: column; gap: 4px; overflow: visible; }
+.dsh-cron-d-node.is-ok { border-color: var(--dsh-cron-success); }
+.dsh-cron-d-node.is-failed { border-color: var(--dsh-cron-danger); box-shadow: 0 0 0 1px var(--dsh-cron-danger); }
+.dsh-cron-d-node.is-selected { border-color: var(--dsw-alias-label-primary); box-shadow: 0 0 0 2px var(--dsw-alias-label-secondary); }
+.dsh-cron-d-node.is-conflict { border-color: var(--dsh-cron-danger); box-shadow: 0 0 0 2px var(--dsh-cron-danger); }
+.dsh-cron-d-node.is-editing { cursor: pointer; }
+.dsh-cron-d-node.is-armed { cursor: crosshair; }
+.dsh-cron-d-node-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 5px; min-width: 0; }
+.dsh-cron-d-node-title { font-weight: 600; font-size: 12px; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsh-cron-d-status { font-size: 9px; padding: 1px 5px; border-radius: 9px; font-weight: 600; flex: 0 0 auto; background: var(--dsw-alias-bg-layer-3); color: var(--dsw-alias-label-secondary); }
+.dsh-cron-d-status.is-ok { background: var(--dsh-cron-success-bg); color: var(--dsh-cron-success); }
+.dsh-cron-d-status.is-failed { background: var(--dsh-cron-danger-bg); color: var(--dsh-cron-danger); }
+.dsh-cron-d-node-meta { font-size: 10px; color: var(--dsw-alias-label-secondary); display: flex; gap: 6px; flex-wrap: wrap; }
+.dsh-cron-d-mono { font-family: monospace; }
+.dsh-cron-d-decision { font-size: 10px; color: var(--dsh-cron-warning); font-weight: 600; }
+.dsh-cron-d-output { background: var(--dsw-alias-bg-layer-2); border: 1px solid var(--dsw-alias-border-l2); border-radius: 4px; padding: 3px 5px; font-size: 9px; color: var(--dsw-alias-label-secondary); font-family: monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dsh-cron-d-merge-btn { align-self: flex-start; font-size: 10px; padding: 1px 6px; line-height: 1.4; }
+.dsh-cron-d-merge-pop { position: absolute; top: 150px; right: 0; z-index: 8; min-width: 150px; background: var(--dsw-alias-bg-layer-1); border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; padding: 8px; box-shadow: 0 4px 14px var(--dsw-alias-bg-layer-3); font-size: 11px; }
+.dsh-cron-d-merge-title { margin-bottom: 5px; color: var(--dsw-alias-label-secondary); }
+.dsh-cron-d-ports { margin-top: auto; display: flex; gap: 3px; flex-wrap: wrap; }
+.dsh-cron-d-port { font-size: 9px; line-height: 1.3; padding: 2px 4px; border-radius: 4px; cursor: pointer; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-weight: 500; }
+.dsh-cron-d-port--success { --port-color: var(--dsh-cron-success); }
+.dsh-cron-d-port--failure { --port-color: var(--dsh-cron-danger); }
+.dsh-cron-d-port--branch { --port-color: var(--dsh-cron-warning); }
+.dsh-cron-d-port--depends { --port-color: var(--dsw-alias-label-secondary); }
+.dsh-cron-d-port.is-active { border-color: var(--port-color); background: var(--dsw-alias-bg-layer-3); color: var(--port-color); font-weight: 700; }
+.dsh-cron-d-retry { margin-top: auto; font-size: 10px; padding: 2px 6px; color: var(--dsh-cron-danger); border-color: var(--dsh-cron-danger); }
+.dsh-cron-d-foot { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--dsw-alias-border-l2); padding-top: 12px; margin-top: auto; }
+.dsh-cron-d-foot-actions { display: flex; gap: 8px; }
+.dsh-cron-t-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+.dsh-cron-t-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.dsh-cron-t-field { margin-bottom: 10px; }
+.dsh-cron-t-plan-list { display: flex; flex-direction: column; gap: 6px; }
+.dsh-cron-t-plan-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; padding: 6px 8px; background: var(--dsw-alias-bg-layer-2); border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; }
+.dsh-cron-t-plan-row select { max-width: 260px; }
+.dsh-cron-t-export-row { display: flex; gap: 8px; margin-bottom: 8px; }
+.dsh-cron-t-action { min-width: 68px; font-weight: 600; }
+.dsh-cron-t-strong-hint { margin-bottom: 4px; font-weight: 600; }
+
+.dsh-cron-t-task { flex: 1 1 160px; }
+
+/* DSH theme token scope for plugin surfaces: DSH alias tokens live on the app theme container, not :root. */
+.dsh-cron-overlay, [data-dsh-cron-view], .dsh-cron-card, .dsh-cron-page, .dsh-cron-overlay-fixed, .dsh-cron-modal-overlay {
+  --dsh-cron-success: var(--dsw-alias-state-success-primary);
+  --dsh-cron-success-bg: color-mix(in srgb, var(--dsh-cron-success) 10%, transparent);
+  --dsh-cron-danger: var(--dsw-alias-state-error-primary);
+  --dsh-cron-danger-bg: color-mix(in srgb, var(--dsh-cron-danger) 10%, transparent);
+  --dsh-cron-info: var(--dsw-alias-state-business-primary, var(--dsw-alias-state-brand-primary));
+  --dsh-cron-info-bg: color-mix(in srgb, var(--dsh-cron-info) 12%, transparent);
+  --dsh-cron-accent: var(--dsw-alias-state-business-primary, var(--dsw-alias-state-info-primary));
+  --dsh-cron-accent-bg: color-mix(in srgb, var(--dsh-cron-accent) 12%, transparent);
+  --dsh-cron-warning: var(--dsw-alias-state-warn-primary);
+  --dsh-cron-warning-bg: color-mix(in srgb, var(--dsh-cron-warning) 12%, transparent);
+}

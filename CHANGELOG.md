@@ -1,3 +1,20 @@
+## 0.3.70 (2026-12-26)
+
+Release 4 of the four-release cycle — interactive DAG builder (#538) and GitOps Sync (#539):
+
+### Added
+- **Interactive DAG builder (#538)**: the chain graph modal now has a **View / Edit** toggle. Edit mode renders an interactive SVG graph over a deterministic layered layout with clickable **Success / Failure / Branch / Depends** ports, a live preview line, clickable edges with **×** removal, a **Merge barrier** popover (`all_success` / `any_success` for `joinPolicy`), **Add existing task** and **New task** (prefilled parent dependency), **Undo**, **Discard**, and **Save Graph**. Client-side cycle detection blocks conflicting edges with a red dashed prospective edge and highlighted nodes; the server repeats validation atomically on `POST /dsh-cron/dag/apply` (schema validation, config-owned refusal 409, rollback on persistence error, rescheduling active tasks, cycle details in 400 responses). Existing read-only status/checkpoint/retry behavior stays intact for task and run graphs.
+- **GitOps Sync (#539)**: new `lib/gitops-sync.js` stores synced tasks as deterministic `.dsh-cron/<slug>.yaml` + `<slug>.prompt.md` pairs (`promptFile` reference, fixed field ordering, no external YAML dependency). Tasks are selected by tag or `syncToRepo: true`. `plan` reports create/update/delete/conflict/unchanged using `lastSyncedHash` in `.dsh-cron/.sync-state.json`; conflicts require an explicit `ui` or `file` resolution; imports preserve task run history/statistics and default `deleteMissing: false`. Export/import reject raw secrets (short env/header values included), allow `credential://` references, validate paths inside `<workspace>/.dsh-cron` including symlinks, and never run git commands. New routes `GET /dsh-cron/gitops/workspaces`, `POST /dsh-cron/gitops/{plan,export,import}`; workspace paths stay server-side and code imports require `x-dsh-cron-confirm: script`. Task fields `tags` and `syncToRepo` are supported in schema, create/patch/tool APIs and the task form.
+- **Import / Export window and GitOps UI (#539)**: toolbar export/import now opens an **Import / Export** modal with **JSON** and **GitOps Sync** tabs. GitOps Sync provides a registered workspace selector, optional tag filter, **Refresh plan**, **Export** and **Pull** buttons, export candidate preview, plan summary, change rows and per-conflict **Keep UI / Keep file** selectors.
+
+### Fixed / Audit
+- Client bundle stays under the 256 KiB limit (253,926 B): DAG/GitOps styles moved to `lib/client.css`, classes/short locale keys compacted, and `keepNames` removed from esbuild (its helper cost ~8 KiB); bundle contract tests continue to use unminified `lib/client-src` and stable literals/behavior.
+- GitOps secret detection rejects any non-empty raw value under secret env/header keys, not only long token-shaped strings; symlink and realpath checks close path escapes; plan/hash normalization strips schema defaults to avoid phantom updates after validation.
+- DAG apply validates only updated tasks' targets (not unrelated legacy dangling edges) and checks the full resulting graph for cycles; task form dirty snapshots include `tags`/`syncToRepo`; new UI visibility switches `showDagBuilder` and `showGitOpsSync` can hide the editor/tab without disabling APIs.
+
+### Tests
+- New suites `test/dag-builder-api.test.mjs`, `test/gitops-sync.test.mjs` and `test/dag-gitops-ui.test.mjs`; total 956 tests passing. Test server candidate verified with real DAG/GitOps API round-trip; preflight PASS; deep security scan 0 findings.
+
 ## 0.3.69 (2026-12-26)
 
 Release 3 of the four-release cycle — notification batching/escalation (#536) and model downgrade advisor (#537):

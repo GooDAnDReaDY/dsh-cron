@@ -123,6 +123,11 @@ graph TD
 - **可隐藏的调试界面**：在插件设置中，**Show Compare runs button**、**Show Replay button**、**Show semantic unchanged badge** 与 **Show semantic change filter** 可分别隐藏对应控件。隐藏仅影响界面；diff/replay API、输入快照、语义分类器与调度器仍正常工作。
 - **持久会话可靠性**：恢复/借用会话在回合前应用指定 provider/model/reasoningEffort；运行中修改 prompt 保留实时版本锚点；宿主重启中断且由 `session-auto-resume` 续跑的运行根据会话日志对账（缺少日志则超时报错，不猜测成功）。
 
+### 🕸️ 交互式 DAG 编辑器与 GitOps 同步 (#538, #539)
+- **交互式 DAG 编辑器**：任务链图弹窗新增 **查看 / 编辑** 切换。编辑模式下点击端口（**成功 / 失败 / 分支 / 依赖**）再点击目标节点即可创建连线（实时预览线跟随光标）；点击连线或其 **×** 可删除；对多条入边的节点打开 **合并屏障** 可在 `all_success` / `any_success` 之间切换 `joinPolicy`；可添加已有未关联任务，或新建任务并将所选节点预填为父依赖。支持 **撤销**、**放弃** 与 **保存关系图**。客户端检测循环并以红色虚线和节点高亮阻止冲突连线；服务端在 `POST /dsh-cron/dag/apply` 原子地重复校验（写入失败回滚，配置托管任务拒绝修改）。
+- **GitOps 同步**：在 `<workspace>/.dsh-cron/` 中以确定性 `<slug>.yaml` + `<slug>.prompt.md` 文件对保存任务（`promptFile: ./<slug>.prompt.md`）。可按 `tags` 或 `syncToRepo: true` 选择任务（均可在任务表单与 `cron` 工具中编辑）。**导入 / 导出** 窗口提供 **GitOps 同步** 标签页：已注册工作区选择、标签过滤、差异计划（新增/更新/删除/冲突/未变）、**刷新计划**、**导出** 与 **拉取**；冲突通过 `lastSyncedHash` 检测，必须显式选择 **保留界面** 或 **保留文件**。导入保留运行历史与统计，默认 `deleteMissing: false`；允许 `credential://` 引用并拒绝原始密钥（包括较短的 env/请求头值）；路径与符号链接限制在 `<workspace>/.dsh-cron` 内；不会自动执行 git commit/push。
+- **可见性开关**：设置项 `showDagBuilder` 与 `showGitOpsSync` 可隐藏 DAG 编辑切换和 GitOps 同步标签页，但不影响对应 API。
+
 ### 🚀 Growth Pack：持久化运行、成本门控、计划导入、模拟器与 SLO (#530)
 - **持久化运行**：运行日志写入 `run-journal.jsonl`（每条事件 fsync）；启动恢复 queued/running 运行，`runId` 以 `DSH_CRON_RUN_ID`/`DSH_CRON_TASK_ID` 传递（HTTP 头 `X-DSH-Cron-Run-Id`/`X-DSH-Cron-Task-Id`），重试投递时跳过已收到该运行的渠道。
 - **成本门控**：任务字段 `maxRunCostUsd`；调度器取最近 5 次已计价运行的平均值，预测成本超限时跳过运行（`reason: predicted_cost`），预测值写入历史 `predictedCostUsd`。
@@ -632,6 +637,11 @@ dsh-cron:
 | `GET` / `POST` | `/dsh-cron/notifications/flush` | 查询摘要队列状态 / 立即刷新待发通知 |
 | `GET` | `/dsh-cron/cost-advisor` | 按最近 7/30 天历史列出高成本模型任务及候选模型节省预估 |
 | `POST` | `/dsh-cron/tasks/:id/model-benchmark` | 对 1–3 条最近成功输入执行隔离 A/B 基准测试（`candidateModel`、`sampleCount`、`candidateProvider`、`evaluateEquivalence`） |
+| `POST` | `/dsh-cron/dag/apply` | 原子应用 DAG 连线/屏障更新（`{ updates: [{ taskId, onSuccess?, onFailure?, dependsOn?, joinPolicy?, branchRules?, elseTask? }] }`）；校验目标与循环并在写入失败时回滚 |
+| `GET` | `/dsh-cron/gitops/workspaces` | 列出可用于 GitOps 同步的已注册工作区（`{ id, label }`，路径不返回客户端） |
+| `POST` | `/dsh-cron/gitops/plan` | 任务与 `<workspace>/.dsh-cron` 的 dry-run 差异（`workspaceId`，可选 `tag`）；返回新增/更新/删除/冲突/未变及待导出项 |
+| `POST` | `/dsh-cron/gitops/export` | 将选定任务写入确定性 `.dsh-cron/<slug>.yaml` + `.prompt.md` 文件对（`workspaceId`，可选 `tag`）；不执行 git push |
+| `POST` | `/dsh-cron/gitops/import` | 将文件变更应用到任务（`workspaceId`、可选 `tag`、默认 `deleteMissing: false`、`resolveConflicts` 映射 `ui\|file`）；代码任务导入需要 `x-dsh-cron-confirm: script` |
 | `POST` | `/dsh-cron/tasks/:id/runs/:runId/replay` | 执行单步 Replay 沙箱，支持 `{ overrides: { prompt, script, model, inputSnapshot } }`；阻止 cron 副作用 |
 | `PATCH` | `/dsh-cron/tasks/:id` | 部分更新（仅白名单字段：`title`、`schedule`、`prompt`、`type`、`delivery`、`provider`、`model`、通知/超时/重叠/Kanban 设置、`status`、`oneShot`） |
 | `DELETE` | `/dsh-cron/tasks/:id` | 删除任务 |

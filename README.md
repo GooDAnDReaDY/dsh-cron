@@ -124,6 +124,11 @@ graph TD
 - **Toggleable debug UI**: in plugin settings, **Show Compare runs button**, **Show Replay button**, **Show semantic unchanged badge** and **Show semantic change filter** independently hide those controls. Hiding a control only removes the UI; diff/replay APIs, input snapshots, the semantic classifier and the scheduler keep working.
 - **Persistent-session reliability**: resumed/borrowed sessions apply the requested provider/model/effort route before the turn; mid-run prompt edits keep their live version anchors; runs interrupted by a host restart and continued by `session-auto-resume` are reconciled from the session log (missing logs time out to an error, never a guessed success).
 
+### 🕸️ Interactive DAG Builder & GitOps Sync (#538, #539)
+- **Interactive DAG editor**: the chain graph modal has a **View / Edit** toggle. In Edit mode, click a port (**Success**, **Failure**, **Branch**, **Depends**) and then a target node to create an edge (a live preview line follows the cursor); click an edge or its **×** to remove it; open **Merge barrier** on a node with multiple incoming edges to switch `joinPolicy` between `all_success` and `any_success`; add an existing unlinked task or create a new task with the selected node prefilled as its parent. **Undo**, **Discard** and **Save Graph** work over a local draft. Client-side cycle detection blocks conflicting edges with a red dashed preview and highlighted nodes; the server repeats validation atomically on `POST /dsh-cron/dag/apply` (rollback on persistence errors, config-owned tasks refused).
+- **GitOps Sync**: store selected tasks in `<workspace>/.dsh-cron/` as deterministic `<slug>.yaml` + `<slug>.prompt.md` pairs (`promptFile: ./<slug>.prompt.md`). Select tasks by `tags` or `syncToRepo: true` (both editable in the task form and `cron` tool). The **Import / Export** window has a **GitOps Sync** tab with a registered workspace selector, tag filter, diff plan (create/update/delete/conflict/unchanged), **Refresh plan**, **Export** and **Pull** buttons; conflicts compare `lastSyncedHash` and require choosing **Keep UI** or **Keep file**. Imports preserve run history/statistics and default to `deleteMissing: false`; `credential://` references are kept while raw secrets (including short env/header values) are refused; paths and symlinks are confined to `<workspace>/.dsh-cron`; no automatic git commit/push is performed.
+- **Visibility toggles**: settings `showDagBuilder` and `showGitOpsSync` can hide the DAG editor toggle and the GitOps Sync tab without disabling their APIs.
+
 ### 🚀 Growth Pack: Durable Runs, Cost Gate, Importers, Simulator & SLO (#530)
 - **Durable runs**: the run journal lives in `run-journal.jsonl` (fsync per event); startup recovery restores queued/running runs, `runId` is propagated as `DSH_CRON_RUN_ID`/`DSH_CRON_TASK_ID` (HTTP headers `X-DSH-Cron-Run-Id`/`X-DSH-Cron-Task-Id`), and redelivery skips channels that already got the run.
 - **Cost-aware gate**: set `maxRunCostUsd`; the scheduler averages the last 5 priced runs and skips a run whose predicted cost exceeds the limit (`reason: predicted_cost`), recording `predictedCostUsd` in history.
@@ -653,6 +658,11 @@ All endpoints are served by the DSH web server under `/dsh-cron/`. Endpoints are
 | `GET` / `POST` | `/dsh-cron/notifications/flush` | Digest queue status / flush pending notifications immediately |
 | `GET` | `/dsh-cron/cost-advisor` | Rank expensive recurring model tasks with candidate savings (`?days=7\|30`) |
 | `POST` | `/dsh-cron/tasks/:id/model-benchmark` | Isolated A/B benchmark of `candidateModel` over 1–3 recent successful inputs (`sampleCount`, `candidateProvider`, `evaluateEquivalence`) |
+| `POST` | `/dsh-cron/dag/apply` | Atomically apply DAG edge/barrier updates (`{ updates: [{ taskId, onSuccess?, onFailure?, dependsOn?, joinPolicy?, branchRules?, elseTask? }] }`); validates targets/cycles and rolls back on write failure |
+| `GET` | `/dsh-cron/gitops/workspaces` | List registered workspaces available for GitOps Sync (`{ id, label }`, paths stay server-side) |
+| `POST` | `/dsh-cron/gitops/plan` | Dry-run diff between tasks and `<workspace>/.dsh-cron` (`workspaceId`, optional `tag`); reports create/update/delete/conflict/unchanged and export candidates |
+| `POST` | `/dsh-cron/gitops/export` | Write selected tasks as deterministic `.dsh-cron/<slug>.yaml` + `.prompt.md` pairs (`workspaceId`, optional `tag`); no git push |
+| `POST` | `/dsh-cron/gitops/import` | Apply file changes to tasks (`workspaceId`, `tag?`, `deleteMissing: false` by default, `resolveConflicts` map `ui\|file`); code imports require `x-dsh-cron-confirm: script` |
 | `PATCH` | `/dsh-cron/tasks/:id` | Partial update (whitelisted fields only: `title`, `schedule`, `prompt`, `type`, `delivery`, `provider`, `model`, runtime settings, `channels`, `template`, notification/timeout/overlap/kanban settings, `status`, `oneShot`) |
 | `DELETE` | `/dsh-cron/tasks/:id` | Delete the task |
 | `GET` | `/dsh-cron/models` | List LLM providers; `?provider=<id>` lists models |
@@ -727,9 +737,9 @@ The dedicated parser (`lib/nl-schedule.js`) translates expressions into strict C
 
 ## 🖼️ Visual verification
 
-The exact 0.3.69 release candidate in the light theme with synthetic task and model data: notification batching settings (delivery mode, quiet hours, digest schedule, Flush digest now), task-form alert escalation fields, the Cost Optimization block with candidate savings, the isolated benchmark comparison with equivalence scores and the applied model switch, and the installed version.
+The exact 0.3.70 release candidate in the light theme with synthetic task and workspace data: the interactive SVG DAG editor in Edit mode with ports and the Merge barrier popover, cycle blocking with a red conflict preview, the GitOps Sync diff plan with conflict resolution, task Tags / Include in GitOps repo export fields, and the applied Pull result.
 
-![dsh-cron 0.3.69 visual acceptance](media/visual-verification.png)
+![dsh-cron 0.3.70 visual acceptance](media/visual-verification.png)
 
 ## 🧪 Testing & Preflight Verification
 
