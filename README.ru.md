@@ -115,9 +115,15 @@ graph TD
 - **1-Click применение и откат**: API эндпоинты `/doctor/apply` и `/doctor/revert` с сохранением до 10 ревизий в `task.revisions`.
 - **Безопасная авто-починка**: При включённом `autoHeal: true` патчи с высокой уверенностью (`high`) применяются автоматически с лимитом не чаще 1 раза в сутки.
 
+### 🧩 Дистилляция сессии, состояние задачи, сравнение прогонов и Replay Sandbox
+- **Distill from session**: модалка задачи, открытая из DSH-сессии, предлагает **Distill from session**. Она читает ограниченную историю сессии, очищает секреты до и после вызова модели, проверяет расписание/workspace и заполняет форму для ручной проверки (автосохранения нет).
+- **KV-состояние задачи**: у каждой задачи есть персистентное key-value хранилище и общие пространства имён. Промпты поддерживают `{{state.key}}`, `{{state.nested.key}}`, `{state.key}` и `{{state.key|default}}`; внешние рантаймы получают `DSH_CRON_STATE_JSON`, локальные script/node/python — pre-populated `DSH_CRON_STATE_FILE`, а stdout-маркеры (`DSH_CRON_STATE_UPDATE:` / `DSH_CRON_STATE_REPLACE:`) действуют только во внешних рантаймах. Вкладка **State (KV)** позволяет смотреть, редактировать JSON и сбрасывать состояние; инструмент `cron` получил `state_get`, `state_set`, `state_delete` с привязкой к выполняющейся задаче.
+- **Run-to-run diff**: у каждой строки истории есть **Compare** — модалка сравнивает любые два запуска, показывая дельты (время, токены, стоимость, статус) и построчный diff. Включите **Semantic change filter** (`semanticDiff`: `threshold: "material" | "any"`, `model`, `ignoreTimestamps`), чтобы подавлять уведомления без смыслового изменения; при сбое классификатора доставка сохраняется (fail-open), а изменённый отчёт получает краткий summary «Что изменилось».
+- **Replay / time-travel sandbox**: каждый запуск сохраняет компактный санитизированный снимок входа (триггер, webhook, файловое событие, предыдущие outputs, состояние, rendered prompt). **Replay in Sandbox** повторяет один шаг с редактируемым промптом/снимком (или API-overrides), блокирует уведомления/дочерние задачи/изменение состояния и расписания, соблюдает burn/global-бюджеты, показывает решение ветки и смоделированные побочные эффекты и предлагает **Apply prompt to task**. Код-рантаймы исполняются реально — блокируются только cron-побочные эффекты.
+- **Отключаемые элементы отладки**: в настройках плагина переключатели **Show Compare runs button**, **Show Replay button**, **Show semantic unchanged badge** и **Show semantic change filter** независимо скрывают эти элементы. Скрытие убирает только интерфейс; API diff/replay, снимки входа, семантический классификатор и планировщик продолжают работать.
+- **Надёжность persistent-сессий**: resumed/borrowed сессии применяют заданный provider/model/reasoningEffort до хода; правки промпта во время запуска сохраняют живые анкоры версий; прерванные рестартом хоста запуски при `session-auto-resume` сверяются по логу сессии (без лога — таймаут в error, без угадывания успеха).
+
 ### 🚀 Growth Pack: надёжные запуски, cost-гейт, импортёры, симулятор и SLO (#530)
-- **0.3.67 feature pack (#532, #533)** — **Distill from session**: превращение диалога DSH в черновик cron-задачи через `POST /dsh-cron/sessions/:sessionId/distill` и кнопку в модалке (санитайзер секретов, валидация расписания/workspace, fail-closed ошибки, только ручное сохранение). **KV-состояние задачи**: персистентное состояние per-task/shared (`{{state.key}}` / `{{state.nested.key}}` с default, `DSH_CRON_STATE_JSON`, локальный handoff `DSH_CRON_STATE_FILE`, stdout-маркеры для внешних рантаймов, действия агента `state_get`/`state_set`/`state_delete` с привязкой к выполняемой задаче, HTTP `/dsh-cron/tasks/:id/state` и вкладка State (KV) с Edit JSON / Reset).
-- **Обслуживание 0.3.66 (GitHub #34, #35, #36)** — resumed/borrowed persistent-сессии применяют заданный provider/model (включая fallback и reasoning effort) до хода; правки промпта во время запуска сохраняют живые анкоры версий; запуски, прерванные рестартом хоста, сверяются по логу DSH-сессии при `session-auto-resume` (реальные success/error, длительность и вывод заменяют `uncertain`; без лога — таймаут в error, без угадывания успеха).
 - **Durable-запуски**: журнал запусков вынесен в `run-journal.jsonl` (fsync на каждое событие); recovery при старте восстанавливает queued/running, `runId` передаётся как `DSH_CRON_RUN_ID`/`DSH_CRON_TASK_ID` (HTTP-заголовки `X-DSH-Cron-Run-Id`/`X-DSH-Cron-Task-Id`), повторная доставка пропускает каналы, уже получившие запуск.
 - **Cost-aware гейт**: поле `maxRunCostUsd`; планировщик усредняет последние 5 оценённых запусков и пропускает запуск при прогнозе выше лимита (`reason: predicted_cost`), прогноз пишется в историю (`predictedCostUsd`).
 - **Импортёры расписаний**: `GET /dsh-cron/import/formats`, `POST /dsh-cron/import/schedule` (dry-run и применение) и модалка Import в панели превращают строки crontab, GitHub Actions `on.schedule` и Kubernetes CronJob в paused-черновики.
@@ -172,6 +178,7 @@ graph TD
 | `resume` | Возобновляет приостановленное расписание | `id` |
 | `run` | Немедленный внеплановый запуск задачи | `id` |
 | `delete` | Полностью удаляет задачу и её историю | `id` |
+| `state_get` / `state_set` / `state_delete` | Чтение, обновление и очистка KV-состояния выполняющейся задачи; алиасы `cron_state_get` / `cron_state_set` / `cron_state_delete` | `options.key`, `options.value`, `options.state`, `options.merge`, `options.sharedNamespace` |
 | `help` | Выводит все принимаемые поля задачи по группам с кратким описанием | — |
 
 > [!NOTE]
@@ -612,6 +619,11 @@ bash deploy.sh verify [exact-version]
 | `POST` | `/dsh-cron/schedule/chain-simulate` | Dry-run цепочки от `taskId` с моками результатов (`mocks`, `maxDepth`) |
 | `GET` | `/dsh-cron/incidents` | Список SLO-инцидентов (`?status=open|resolved|all`) |
 | `POST` | `/dsh-cron/incidents/resolve` | Ручное закрытие открытого инцидента (`{ id, by?, note? }`) |
+| `POST` | `/dsh-cron/sessions/:sessionId/distill` | Черновик задачи из DSH-сессии (`{ model?, provider?, maxMessages? }`) |
+| `GET` / `PUT` / `PATCH` / `DELETE` | `/dsh-cron/tasks/:id/state` | Чтение, замена, merge или очистка KV-состояния задачи (лимит 64 KiB / 100 ключей) |
+| `DELETE` | `/dsh-cron/tasks/:id/state/:key` | Удаление одного ключа состояния |
+| `GET` | `/dsh-cron/tasks/:id/runs/diff` | Сравнение двух запусков (`?from=&to=&format=unified|side-by-side`), по умолчанию последние два |
+| `POST` | `/dsh-cron/tasks/:id/runs/:runId/replay` | Один шаг replay-песочницы с `{ overrides: { prompt, script, model, inputSnapshot } }`; cron-побочные эффекты заблокированы |
 | `PATCH` | `/dsh-cron/tasks/:id` | Частичное обновление (только whitelisted-поля: `title`, `schedule`, `prompt`, `type`, `delivery`, `provider`, `model`, настройки уведомлений/таймаута/overlap/kanban, `status`, `oneShot`) |
 | `DELETE` | `/dsh-cron/tasks/:id` | Удаление задачи |
 | `GET` | `/dsh-cron/models` | Список LLM-провайдеров; `?provider=<id>` — модели |

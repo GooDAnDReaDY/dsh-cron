@@ -1,3 +1,20 @@
+## 0.3.68 (2026-12-26)
+
+Release 2 of the four-release cycle — run-to-run diff/semantic drift (#534) and replay/time-travel sandbox (#535):
+
+### Added
+- **Run-to-run diff (#534)**: `GET /dsh-cron/tasks/:id/runs/diff?from=&to=&format=unified|side-by-side` returns bounded line-by-line diff (64 KiB/3000 lines per side, LCS fallback above 2M cells) with metric deltas (`durationMs`, `tokensIn`, `tokensOut`, `costUsd`, `status`). History rows gain a **Compare** button and modal with run selectors and theme-token added/removed highlighting.
+- **Semantic change filter (#534)**: task field `semanticDiff` (`enabled`, optional `model`, `threshold: material|any`, `ignoreTimestamps`); normalized equality skips LLM and delivery, a classifier verdict suppresses unchanged notifications (`suppressed: "semantic_unchanged"` in history and a UI badge) and prefixes a "What changed" summary to notifications when changed. Model/parse errors fail open and warnings are logged.
+- **Replay / time-travel sandbox (#535)**: every run persists a compact sanitized `inputSnapshot` (trigger type, webhook payload with redacted credentials, file event, previous outputs, state snapshot, rendered prompt; max 16 KiB). `POST /dsh-cron/tasks/:id/runs/:runId/replay` executes one step with prompt/script/model/snapshot overrides, blocks notifications/downstream tasks/schedule/state mutations, enforces burn and global budgets, and returns rendered prompt, output, exit code, status, usage/cost, branch decision and simulated side effects. History rows gain **Replay in Sandbox** and the modal supports editable prompt/JSON plus **Apply prompt to task**.
+- **Toggleable debug UI**: plugin settings add independent visibility switches `showRunCompare`, `showRunReplay`, `showSemanticBadge` and `showSemanticDiff` (default on) for the new history buttons, suppressed badge and task-form semantic filter; hiding a control never disables the API, snapshots or scheduler. Settings persist across restarts.
+
+### Fixed / Audit
+- Skill preflight hygiene: 36 comment-only empty catch blocks replaced with explicit debug logging; README feature documentation moved from version bullets into semantic sections (EN/ZH/RU); DESIGN.md route policy and publication scope documented; client bundle kept under the 256 KiB hard limit (261,548 B) via CSS icon masks, shared CSS utility classes and generic visibility-token loops.
+- Replay route validates `overrides` shape, rejects non-object bodies, and sanitizes user-edited snapshots before execution. Semantic comparison uses bounded 4000-character outputs matching history storage. Fixed a recursive client translation helper (`K`) before release and removed a duplicate React prop in run history.
+
+### Tests
+- New suites `test/run-diff.test.mjs`, `test/replay.test.mjs` and `test/run-debug-ui-visibility.test.mjs`; total 924 tests passing. Preflight PASS; deep security scan 0 findings.
+
 ## 0.3.67 (2026-12-26)
 
 Release 1 of the four-release cycle — session-to-cron distillation (#532) and shared task KV state (#533):

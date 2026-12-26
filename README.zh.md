@@ -115,9 +115,15 @@ graph TD
 - **一键应用与回滚**：提供 `/doctor/apply` 与 `/doctor/revert` 接口，自动保留多达 10 个历史版本（`task.revisions`）。
 - **受控自主修复**：启用 `autoHeal: true` 时，高可信度（`high`）修复自动生效，且强制 24 小时频次限制防止死循环。
 
+### 🧩 会话提炼、任务状态、运行对比与 Replay 沙箱
+- **从会话提炼**：从 DSH 会话打开的任务弹窗提供 **Distill from session**：读取有界会话历史，在模型调用前后清洗凭据，校验计划/工作区并填写表单供人工确认（不会自动保存）。
+- **任务 KV 状态**：每个任务都有持久化 key-value 存储与可选共享命名空间。提示词支持 `{{state.key}}`、`{{state.nested.key}}`、`{state.key}` 和 `{{state.key|default}}`；外部运行时获得 `DSH_CRON_STATE_JSON`，本地 script/node/python 获得预填充 `DSH_CRON_STATE_FILE`，stdout 标记（`DSH_CRON_STATE_UPDATE:` / `DSH_CRON_STATE_REPLACE:`）仅对运行时生效。编辑弹窗的 **State (KV)** 标签页可查看、编辑 JSON 和重置状态；`cron` 工具新增绑定当前任务的 `state_get`、`state_set`、`state_delete`。
+- **运行对比**：每条历史运行都有 **Compare**，可比较任意两次运行的指标差异（耗时、Token、成本、状态）及有界逐行 diff。开启 **Semantic change filter**（`semanticDiff`：`threshold: "material" | "any"`、可选 `model`、`ignoreTimestamps`）可在报告语义未变化时抑制通知；分类器失败时 fail-open 保留通知，有变化时附带简短“变化摘要”。
+- **Replay / 时间旅行沙箱**：每次运行保存紧凑且脱敏的输入快照（触发器、webhook、文件事件、先前输出、状态、渲染后的提示词）。**Replay in Sandbox** 可编辑提示词/快照（或通过 API overrides）重跑单步，阻止通知、下游任务、状态与调度修改，同时遵守 burn/global 预算，展示分支决策与模拟副作用，并支持 **Apply prompt to task**。代码运行时会真实执行，仅阻止 cron 副作用。
+- **可隐藏的调试界面**：在插件设置中，**Show Compare runs button**、**Show Replay button**、**Show semantic unchanged badge** 与 **Show semantic change filter** 可分别隐藏对应控件。隐藏仅影响界面；diff/replay API、输入快照、语义分类器与调度器仍正常工作。
+- **持久会话可靠性**：恢复/借用会话在回合前应用指定 provider/model/reasoningEffort；运行中修改 prompt 保留实时版本锚点；宿主重启中断且由 `session-auto-resume` 续跑的运行根据会话日志对账（缺少日志则超时报错，不猜测成功）。
+
 ### 🚀 Growth Pack：持久化运行、成本门控、计划导入、模拟器与 SLO (#530)
-- **0.3.67 功能包（#532、#533）** — **从会话提炼**：通过 `POST /dsh-cron/sessions/:sessionId/distill` 与弹窗按钮把 DSH 对话转为可审阅的 cron 任务草稿（密钥清洗、计划/工作区校验、fail-closed 错误、仅手动保存）。**任务 KV 状态**：按任务/共享持久化状态（`{{state.key}}` / `{{state.nested.key}}` 及默认值、`DSH_CRON_STATE_JSON`、本地 `DSH_CRON_STATE_FILE` 交接、外部运行时 stdout 状态标记、绑定当前运行任务的 `state_get`/`state_set`/`state_delete` 智能体操作、HTTP `/dsh-cron/tasks/:id/state`，以及带 Edit JSON / Reset 的 State (KV) 标签页）。
-- **0.3.66 维护（GitHub #34、#35、#36）** — 恢复或借用的持久会话在回合开始前通过 `AgentModel.select()` 应用指定的 provider/model（包括回退与推理强度）；运行中修改的 prompt 保留最新的版本锚点；因宿主重启中断的运行在 `session-auto-resume` 续跑同一会话后按 DSH 会话日志对账（真实 success/error、耗时与输出替换 `uncertain`；无日志则超时报 error，不猜测成功）。
 - **持久化运行**：运行日志写入 `run-journal.jsonl`（每条事件 fsync）；启动恢复 queued/running 运行，`runId` 以 `DSH_CRON_RUN_ID`/`DSH_CRON_TASK_ID` 传递（HTTP 头 `X-DSH-Cron-Run-Id`/`X-DSH-Cron-Task-Id`），重试投递时跳过已收到该运行的渠道。
 - **成本门控**：任务字段 `maxRunCostUsd`；调度器取最近 5 次已计价运行的平均值，预测成本超限时跳过运行（`reason: predicted_cost`），预测值写入历史 `predictedCostUsd`。
 - **计划导入**：`GET /dsh-cron/import/formats`、`POST /dsh-cron/import/schedule`（支持 dryRun）及面板导入弹窗可将 crontab 行、GitHub Actions `on.schedule` 工作流和 Kubernetes CronJob 转为暂停草稿任务。
@@ -172,6 +178,7 @@ DeepSeek Harness 内置了轻量级扩展 `@deepseek-ai/dsh-schedule`，用于�
 | `resume` | 恢复已暂停的调度 | `id` |
 | `run` | 触发一次立即的带外运行 | `id` |
 | `delete` | 永久删除任务及其历史 | `id` |
+| `state_get` / `state_set` / `state_delete` | 读取、更新或清空运行中任务的 KV 状态；别名 `cron_state_get` / `cron_state_set` / `cron_state_delete` | `options.key`、`options.value`、`options.state`、`options.merge`、`options.sharedNamespace` |
 | `help` | 打印全部可接受的任务字段（分组 + 单行说明） | — |
 
 > [!NOTE]
@@ -612,6 +619,11 @@ dsh-cron:
 | `POST` | `/dsh-cron/schedule/chain-simulate` | 从 `taskId` 开始以模拟结果 dry-run 任务链（`mocks`、`maxDepth`） |
 | `GET` | `/dsh-cron/incidents` | 列出 SLO 事件（`?status=open|resolved|all`） |
 | `POST` | `/dsh-cron/incidents/resolve` | 手动关闭未解决事件（`{ id, by?, note? }`） |
+| `POST` | `/dsh-cron/sessions/:sessionId/distill` | 从 DSH 会话生成任务草稿（`{ model?, provider?, maxMessages? }`） |
+| `GET` / `PUT` / `PATCH` / `DELETE` | `/dsh-cron/tasks/:id/state` | 读取、替换、合并或清空任务 KV 状态（上限 64 KiB / 100 键） |
+| `DELETE` | `/dsh-cron/tasks/:id/state/:key` | 删除单个状态键 |
+| `GET` | `/dsh-cron/tasks/:id/runs/diff` | 比较两次运行（`?from=&to=&format=unified|side-by-side`），默认最近两次 |
+| `POST` | `/dsh-cron/tasks/:id/runs/:runId/replay` | 执行单步 Replay 沙箱，支持 `{ overrides: { prompt, script, model, inputSnapshot } }`；阻止 cron 副作用 |
 | `PATCH` | `/dsh-cron/tasks/:id` | 部分更新（仅白名单字段：`title`、`schedule`、`prompt`、`type`、`delivery`、`provider`、`model`、通知/超时/重叠/Kanban 设置、`status`、`oneShot`） |
 | `DELETE` | `/dsh-cron/tasks/:id` | 删除任务 |
 | `GET` | `/dsh-cron/models` | 列出 LLM 提供方；`?provider=<id>` 列出模型 |

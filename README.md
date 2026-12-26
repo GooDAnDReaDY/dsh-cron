@@ -116,9 +116,15 @@ graph TD
 - **1-Click Apply & Revert**: Dedicated `/doctor/apply` and `/doctor/revert` endpoints with full revision backup (up to 10 versions preserved in `task.revisions`).
 - **Guarded Autonomous Auto-Healing**: When `autoHeal: true`, high-confidence fixes are applied automatically with a strict 24-hour rate limit to prevent repair loops.
 
+### 🧩 Session Distillation, Task State, Run Diff & Replay
+- **Distill from session**: the task modal opened from a DSH session offers **Distill from session**. It reads a bounded session history, redacts credentials before and after the model call, validates the drafted schedule/workspace and fills the form for manual review (nothing is saved automatically).
+- **Task KV state**: every task has a persistent key-value store (plus optional shared namespaces). Prompts interpolate `{{state.key}}`, `{{state.nested.key}}`, `{state.key}` and `{{state.key|default}}`; external runtimes get `DSH_CRON_STATE_JSON`, local script/node/python runs get a pre-populated `DSH_CRON_STATE_FILE`, and stdout markers (`DSH_CRON_STATE_UPDATE:` / `DSH_CRON_STATE_REPLACE:`) apply only to external runtimes. Use the **State (KV)** tab in the edit modal to inspect, edit JSON or reset state; the `cron` tool exposes `state_get`, `state_set` and `state_delete` bound to the running task.
+- **Run-to-run diff**: every history row has **Compare**, opening a modal that compares any two runs with metric deltas (duration, tokens, cost, status) and a bounded line diff. Enable **Semantic change filter** on a task (`semanticDiff` with `threshold: "material" | "any"`, optional `model`, `ignoreTimestamps`) to suppress notifications when the report meaning is unchanged; a broken classifier fails open, and changed reports can carry a short "What changed" summary.
+- **Replay / time-travel sandbox**: each run stores a compact sanitized input snapshot (trigger, webhook payload, file event, previous outputs, state, rendered prompt). **Replay in Sandbox** re-runs one step with editable prompt/snapshot (or API overrides), blocks notifications/downstream tasks/state/schedule changes, still enforces burn/global budgets, reports the branch decision and simulated side effects, and offers **Apply prompt to task** when an edit works. Code runtimes execute for real: only cron side effects are blocked.
+- **Toggleable debug UI**: in plugin settings, **Show Compare runs button**, **Show Replay button**, **Show semantic unchanged badge** and **Show semantic change filter** independently hide those controls. Hiding a control only removes the UI; diff/replay APIs, input snapshots, the semantic classifier and the scheduler keep working.
+- **Persistent-session reliability**: resumed/borrowed sessions apply the requested provider/model/effort route before the turn; mid-run prompt edits keep their live version anchors; runs interrupted by a host restart and continued by `session-auto-resume` are reconciled from the session log (missing logs time out to an error, never a guessed success).
+
 ### 🚀 Growth Pack: Durable Runs, Cost Gate, Importers, Simulator & SLO (#530)
-- **0.3.67 feature pack (#532, #533)** — **Distill from session**: turn a DSH conversation into a reviewable cron-task draft via `POST /dsh-cron/sessions/:sessionId/distill` and the modal action (secret redaction, schedule/workspace validation, fail-closed errors, manual save only). **Task KV state**: persistent per-task/shared state (`{{state.key}}` / `{{state.nested.key}}` interpolation with defaults, `DSH_CRON_STATE_JSON`, local `DSH_CRON_STATE_FILE` handoff, external stdout state markers, agent `state_get`/`state_set`/`state_delete` actions bound to the running task, HTTP `/dsh-cron/tasks/:id/state` API and a State (KV) modal tab with Edit JSON / Reset).
-- **0.3.66 maintenance (GitHub #34, #35, #36)** — resumed/borrowed persistent sessions apply the requested provider/model route (including fallback and reasoning effort) before the turn; mid-run prompt edits keep their live version anchors; runs interrupted by a host restart are reconciled from the DSH session log when `session-auto-resume` continues the same session (real success/error, duration and output replace the `uncertain` placeholder; missing logs time out to an error, never a guessed success).
 - **Durable runs**: the run journal lives in `run-journal.jsonl` (fsync per event); startup recovery restores queued/running runs, `runId` is propagated as `DSH_CRON_RUN_ID`/`DSH_CRON_TASK_ID` (HTTP headers `X-DSH-Cron-Run-Id`/`X-DSH-Cron-Task-Id`), and redelivery skips channels that already got the run.
 - **Cost-aware gate**: set `maxRunCostUsd`; the scheduler averages the last 5 priced runs and skips a run whose predicted cost exceeds the limit (`reason: predicted_cost`), recording `predictedCostUsd` in history.
 - **Schedule importers**: `GET /dsh-cron/import/formats`, `POST /dsh-cron/import/schedule` (dry-run and apply) and the panel import modal convert crontab lines, GitHub Actions `on.schedule` workflows and Kubernetes CronJob manifests into paused draft tasks.
@@ -173,6 +179,7 @@ Autonomous agents manage schedules directly through a single unified `cron` tool
 | `resume` | Resumes a paused schedule | `id` |
 | `run` | Triggers an immediate out-of-band execution | `id` |
 | `delete` | Permanently removes a task and its run history | `id` |
+| `state_get` / `state_set` / `state_delete` | Read, update or clear the running task's KV state; aliases `cron_state_get` / `cron_state_set` / `cron_state_delete` | `options.key`, `options.value`, `options.state`, `options.merge`, `options.sharedNamespace` |
 | `help` | Prints every accepted task field, grouped, with one-line docs | — |
 
 > [!NOTE]
@@ -632,6 +639,11 @@ All endpoints are served by the DSH web server under `/dsh-cron/`. Endpoints are
 | `POST` | `/dsh-cron/schedule/chain-simulate` | Dry-run a chain from `taskId` with mocked outcomes (`mocks`, `maxDepth`) |
 | `GET` | `/dsh-cron/incidents` | List SLO incidents (`?status=open|resolved|all`) |
 | `POST` | `/dsh-cron/incidents/resolve` | Manually resolve an open incident (`{ id, by?, note? }`) |
+| `POST` | `/dsh-cron/sessions/:sessionId/distill` | Build a reviewable task draft from a DSH session (`{ model?, provider?, maxMessages? }`) |
+| `GET` / `PUT` / `PATCH` / `DELETE` | `/dsh-cron/tasks/:id/state` | Read, replace, merge or clear a task's KV state (64 KiB / 100 keys limit) |
+| `DELETE` | `/dsh-cron/tasks/:id/state/:key` | Delete one task-state key |
+| `GET` | `/dsh-cron/tasks/:id/runs/diff` | Compare two runs (`?from=<runId>&to=<runId>&format=unified|side-by-side`); defaults to the latest two |
+| `POST` | `/dsh-cron/tasks/:id/runs/:runId/replay` | Run one replay-sandbox step with optional `{ overrides: { prompt, script, model, inputSnapshot } }`; cron side effects stay blocked |
 | `PATCH` | `/dsh-cron/tasks/:id` | Partial update (whitelisted fields only: `title`, `schedule`, `prompt`, `type`, `delivery`, `provider`, `model`, runtime settings, `channels`, `template`, notification/timeout/overlap/kanban settings, `status`, `oneShot`) |
 | `DELETE` | `/dsh-cron/tasks/:id` | Delete the task |
 | `GET` | `/dsh-cron/models` | List LLM providers; `?provider=<id>` lists models |
@@ -706,9 +718,9 @@ The dedicated parser (`lib/nl-schedule.js`) translates expressions into strict C
 
 ## 🖼️ Visual verification
 
-The exact 0.3.61 release candidate in the light theme: the Cron plugin settings card, the new Feishu signing-secret credential reference field, and the Analytics digest modal showing the 7-day period and a delivery error status for an unconfigured Telegram channel.
+The exact 0.3.68 release candidate in the light theme with synthetic task data: the Scheduled tasks panel, the task form with semantic change filter, run history with Compare/Replay and the suppressed badge, the visibility settings toggles (enabled and disabled), the run comparison modal, the Replay in Sandbox result with blocked side effects, the hidden-controls state, and the installed version.
 
-![dsh-cron 0.3.61 visual acceptance](media/visual-verification.png)
+![dsh-cron 0.3.68 visual acceptance](media/visual-verification.png)
 
 ## 🧪 Testing & Preflight Verification
 
