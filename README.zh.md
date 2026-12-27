@@ -522,7 +522,7 @@ bash deploy.sh verify [exact-version]
 
 ## 📦 环境要求
 
-- **DSH 宿主：** `>=0.2.1-rc.2 <0.4.0-0 || >=0.3.0-alpha.1 <0.4.0-0`，并需要 `webServer` 与 `tools` 服务。
+- **DSH 宿主：** `>=0.2.1-rc.2 <0.4.0-0 || >=0.3.0-alpha.1 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0`，并需要 `webServer` 与 `tools` 服务。
 - **Node.js：** 20 或更高版本。
 - **运行时依赖：** `croner` 随包自动安装。
 - 可选的 DSH 服务（`llm`、`agents`、`credentials`、`workspaceRegistry`、`layout`、`settings`）存在时使用，缺失时优雅降级。

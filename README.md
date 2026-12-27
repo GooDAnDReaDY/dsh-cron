@@ -531,7 +531,7 @@ Developer-facing, no behaviour change. `parseScheduleExpression` was split into 
 
 ## Requirements
 
-- **DSH host:** `>=0.2.1-rc.2 <0.4.0-0 || >=0.3.0-alpha.1 <0.4.0-0`, with the `webServer` and `tools` services.
+- **DSH host:** `>=0.2.1-rc.2 <0.4.0-0 || >=0.3.0-alpha.1 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0`, with the `webServer` and `tools` services.
 - **Node.js:** 20 or newer.
 - **Runtime dependency:** `croner` is installed automatically with the package.
 - Optional DSH services (`llm`, `agents`, `credentials`, `workspaceRegistry`, `layout`, `settings`) are used when present and degrade gracefully when missing.
